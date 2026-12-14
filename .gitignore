@@ -1,0 +1,5 @@
+config.json
+queue.json
+*.tmp
+logs/
+danneggiati.txt
