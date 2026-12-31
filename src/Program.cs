@@ -5,6 +5,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Reflection;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Markup;
 using System.Windows.Media;
@@ -26,6 +27,9 @@ namespace TrasferisciOvunque
             {
                 string demoDir = null;
                 string selfTestDir = null;
+                string selfTestUiDir = null;
+                string selfTestUiManyDir = null;
+                string selfTestUiErrDir = null;
                 if (args != null)
                 {
                     for (int i = 0; i < args.Length - 1; i++)
@@ -34,6 +38,12 @@ namespace TrasferisciOvunque
                             demoDir = args[i + 1];
                         else if (string.Equals(args[i], "--self-test", StringComparison.OrdinalIgnoreCase))
                             selfTestDir = args[i + 1];
+                        else if (string.Equals(args[i], "--self-test-ui", StringComparison.OrdinalIgnoreCase))
+                            selfTestUiDir = args[i + 1];
+                        else if (string.Equals(args[i], "--self-test-ui-many", StringComparison.OrdinalIgnoreCase))
+                            selfTestUiManyDir = args[i + 1];
+                        else if (string.Equals(args[i], "--self-test-ui-errore", StringComparison.OrdinalIgnoreCase))
+                            selfTestUiErrDir = args[i + 1];
                     }
                 }
 
@@ -43,7 +53,26 @@ namespace TrasferisciOvunque
                     return RunStandaloneSelfTest(selfTestDir);
                 }
 
+                // Auto-collaudo della finestra vera, tenuta fuori schermo: Interrompi a metà copia, poi Avvia coda.
+                if (!string.IsNullOrEmpty(selfTestUiDir))
+                {
+                    return RunUiSelfTest(selfTestUiDir);
+                }
+
+                // Auto-collaudo della finestra vera con tantissimi file: la finestra non deve restare bloccata.
+                if (!string.IsNullOrEmpty(selfTestUiManyDir))
+                {
+                    return RunUiManyFilesSelfTest(selfTestUiManyDir);
+                }
+
+                // Auto-collaudo della finestra vera con un errore imprevisto: il programma non deve chiudersi.
+                if (!string.IsNullOrEmpty(selfTestUiErrDir))
+                {
+                    return RunUiUnexpectedErrorSelfTest(selfTestUiErrDir);
+                }
+
                 Application app = new Application();
+                InstallSafetyNet(app);
                 Window win = LoadMainWindow();
                 ApplyWindowIcon(win);
 
@@ -114,6 +143,46 @@ namespace TrasferisciOvunque
                 Dialogs.ShowAlert(null, "Errore avvio Trasferisci Ovunque", ex.Message, "ERROR");
                 return 1;
             }
+        }
+
+        private static bool _avvisoErroreAperto;
+        private static DateTime _ultimoAvvisoErrore = DateTime.MinValue;
+
+        // Rete di sicurezza generale: un errore imprevisto dentro la finestra (per esempio un aggiornamento dello schermo
+        // che va storto) non deve chiudere il programma a metà di una copia. Il motore lavora su un altro thread e continua.
+        // I dettagli finiscono in logs\errore_*.txt; l'avviso compare al massimo una volta al minuto.
+        private static void InstallSafetyNet(Application app)
+        {
+            app.DispatcherUnhandledException += (s, e) =>
+            {
+                string dettagli = ErrorLog.Save("finestra", e.Exception);
+                e.Handled = true;
+                if (_avvisoErroreAperto || (DateTime.UtcNow - _ultimoAvvisoErrore).TotalSeconds < 60) return;
+                _avvisoErroreAperto = true;
+                _ultimoAvvisoErrore = DateTime.UtcNow;
+                try
+                {
+                    Window owner = app.MainWindow != null && app.MainWindow.IsVisible ? app.MainWindow : null;
+                    Dialogs.ShowAlert(owner, "Errore imprevisto",
+                        "Qualcosa nella finestra non ha funzionato: " + e.Exception.Message
+                        + "\n\nIl programma resta aperto e una copia in corso continua. Se la finestra si comporta in modo strano, aspetta la fine della copia e riaprila."
+                        + (dettagli != null ? "\n\nDettagli salvati in:\n" + dettagli : ""), "ERROR");
+                }
+                catch { }
+                finally { _avvisoErroreAperto = false; }
+            };
+
+            // Errori su altri thread: qui Windows chiude comunque il programma, ma almeno resta scritto il motivo.
+            AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+            {
+                ErrorLog.Save("programma (errore non recuperabile)", e.ExceptionObject as Exception);
+            };
+
+            TaskScheduler.UnobservedTaskException += (s, e) =>
+            {
+                ErrorLog.Save("attività in secondo piano", e.Exception);
+                e.SetObserved();
+            };
         }
 
         private static int RunStandaloneSelfTest(string rootDir)
@@ -190,6 +259,355 @@ namespace TrasferisciOvunque
                 try { File.WriteAllText(logPath, "SELFTEST_FAIL: " + ex.ToString(), Encoding.UTF8); } catch { }
                 return 2;
             }
+        }
+
+        // Usa la finestra vera e gli stessi percorsi dei pulsanti: avvia la coda, preme Interrompi a metà di un file grande,
+        // poi preme di nuovo Avvia coda. Il lavoro deve ripartire (riprendendo il file) e finire verificato.
+        private static int RunUiSelfTest(string rootDir)
+        {
+            string logPath = Path.Combine(rootDir, "selftest_ui_result.txt");
+            string esito = "SELFTEST_FAIL: non concluso";
+            try
+            {
+                Directory.CreateDirectory(rootDir);
+                string src = Path.Combine(rootDir, "src");
+                string dst = Path.Combine(rootDir, "dst");
+                Directory.CreateDirectory(src);
+                byte[] payload = new byte[24 * 1024 * 1024];
+                new Random(456).NextBytes(payload);
+                File.WriteAllBytes(Path.Combine(src, "grande.bin"), payload);
+
+                TransferJob job = new TransferJob();
+                job.Kind = "Folder";
+                job.SourcePath = src;
+                job.DestPath = dst;
+                job.OpMode = "COPY";
+                job.SpeedMode = "GENTLE";
+                job.VerifyHash = true;
+
+                Dialogs.TestSummaryAnswer = true;
+                Application app = new Application();
+                Window win = LoadMainWindow();
+                win.ShowInTaskbar = false;
+                win.ShowActivated = false;
+                win.WindowStartupLocation = WindowStartupLocation.Manual;
+                win.Left = -2400;
+                win.Top = -2400;
+                MainWindowController ctrl = new MainWindowController(win, new string[0], true);
+
+                win.ContentRendered += (s, e) =>
+                {
+                    ctrl.SelfTestPrepare(job);
+                    int fase = 0;
+                    Task giro = null;
+                    DateTime inizio = DateTime.UtcNow;
+                    DispatcherTimer t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+                    t.Tick += (ts, te) =>
+                    {
+                        try
+                        {
+                            if ((DateTime.UtcNow - inizio).TotalSeconds > 90)
+                                throw new Exception("tempo scaduto alla fase " + fase);
+
+                            if (fase == 0)
+                            {
+                                giro = ctrl.SelfTestStartQueue();
+                                fase = 1;
+                            }
+                            else if (fase == 1)
+                            {
+                                if (giro.IsCompleted)
+                                    throw new Exception("il lavoro è finito prima di poterlo interrompere (esito " + job.LastOutcome + ")");
+                                if (ctrl.IsRunning && job.BytesDone > 0)
+                                {
+                                    ctrl.SelfTestInterrupt();
+                                    fase = 2;
+                                }
+                            }
+                            else if (fase == 2)
+                            {
+                                if (!giro.IsCompleted) return;
+                                if (giro.IsFaulted) throw giro.Exception.GetBaseException();
+                                if (job.LastOutcome != "ANNULLATO")
+                                    throw new Exception("dopo Interrompi atteso ANNULLATO, ottenuto " + job.LastOutcome);
+                                giro = ctrl.SelfTestStartQueue();
+                                fase = 3;
+                            }
+                            else
+                            {
+                                if (!giro.IsCompleted) return;
+                                if (giro.IsFaulted) throw giro.Exception.GetBaseException();
+                                if (job.LastOutcome != "OK")
+                                    throw new Exception("dopo Interrompi la coda non è ripartita: esito " + job.LastOutcome + " (" + job.SummaryText + ")");
+                                byte[] copia = File.ReadAllBytes(Path.Combine(dst, "grande.bin"));
+                                if (copia.Length != payload.Length) throw new Exception("copia con dimensione diversa");
+                                for (int i = 0; i < copia.Length; i++)
+                                    if (copia[i] != payload[i]) throw new Exception("copia diversa dall'originale al byte " + i);
+                                esito = "SELFTEST_OK";
+                                t.Stop();
+                                win.Close();
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            esito = "SELFTEST_FAIL: " + ex.Message;
+                            t.Stop();
+                            win.Close();
+                        }
+                    };
+                    t.Start();
+                };
+
+                app.Run(win);
+            }
+            catch (Exception ex)
+            {
+                esito = "SELFTEST_FAIL: " + ex.ToString();
+            }
+            try { File.WriteAllText(logPath, esito, Encoding.UTF8); } catch { }
+            return esito == "SELFTEST_OK" ? 0 : 2;
+        }
+
+        // Finestra vera con tantissimi file già presenti a destinazione (il caso «riprendo una copia quasi finita»):
+        // arrivano di colpo migliaia di aggiornamenti e la finestra non deve restare bloccata.
+        // Misura la pausa più lunga del thread della finestra e controlla che il conteggio dei file sia giusto.
+        private static int RunUiManyFilesSelfTest(string rootDir)
+        {
+            string logPath = Path.Combine(rootDir, "selftest_ui_molti_result.txt");
+            string esito = "SELFTEST_FAIL: non concluso";
+            const int SogliaBloccoMs = 2000;
+            try
+            {
+                int n = 20000;
+                int nEnv;
+                if (int.TryParse(Environment.GetEnvironmentVariable("TRASF_PROVA_NUMERO_FILE"), out nEnv) && nEnv > 0) n = nEnv;
+
+                Directory.CreateDirectory(rootDir);
+                string src = Path.Combine(rootDir, "src");
+                string dst = Path.Combine(rootDir, "dst");
+                DateTime data = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+                byte[] vuoto = new byte[0];
+                for (int i = 0; i < n; i++)
+                {
+                    string sub = "c" + (i / 1000).ToString("D3");
+                    if (i % 1000 == 0)
+                    {
+                        Directory.CreateDirectory(Path.Combine(src, sub));
+                        Directory.CreateDirectory(Path.Combine(dst, sub));
+                    }
+                    string nome = Path.Combine(sub, "f" + i.ToString("D6") + ".txt");
+                    string a = Path.Combine(src, nome);
+                    string b = Path.Combine(dst, nome);
+                    File.WriteAllBytes(a, vuoto);
+                    File.SetLastWriteTimeUtc(a, data);
+                    File.WriteAllBytes(b, vuoto);
+                    File.SetLastWriteTimeUtc(b, data);
+                }
+
+                TransferJob job = new TransferJob();
+                job.Kind = "Folder";
+                job.SourcePath = src;
+                job.DestPath = dst;
+                job.OpMode = "COPY";
+                job.SpeedMode = "NORMAL";
+                job.VerifyHash = true;
+
+                Dialogs.TestSummaryAnswer = true;
+                Application app = new Application();
+                Window win = LoadMainWindow();
+                win.ShowInTaskbar = false;
+                win.ShowActivated = false;
+                win.WindowStartupLocation = WindowStartupLocation.Manual;
+                win.Left = -2400;
+                win.Top = -2400;
+                MainWindowController ctrl = new MainWindowController(win, new string[0], true);
+
+                win.ContentRendered += (s, e) =>
+                {
+                    ctrl.SelfTestPrepare(job);
+                    ctrl.SelectMainTabForScreenshot("TRANSFERS");
+                    Task giro = null;
+                    DateTime inizio = DateTime.UtcNow;
+                    DateTime ultimoTick = DateTime.UtcNow;
+                    double bloccoMaxMs = 0;
+                    DispatcherTimer t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+                    t.Tick += (ts, te) =>
+                    {
+                        try
+                        {
+                            DateTime ora = DateTime.UtcNow;
+                            if (giro != null)
+                            {
+                                double pausa = (ora - ultimoTick).TotalMilliseconds;
+                                if (pausa > bloccoMaxMs) bloccoMaxMs = pausa;
+                            }
+                            ultimoTick = ora;
+                            if ((ora - inizio).TotalSeconds > 240) throw new Exception("tempo scaduto");
+
+                            if (giro == null)
+                            {
+                                inizio = ora;
+                                giro = ctrl.SelfTestStartQueue();
+                                return;
+                            }
+                            if (!giro.IsCompleted) return;
+                            if (giro.IsFaulted) throw giro.Exception.GetBaseException();
+
+                            string misure = "file=" + n + " blocco_max_ms=" + (int)bloccoMaxMs + " totale_ms=" + (int)(ora - inizio).TotalMilliseconds;
+                            if (job.LastOutcome != "OK") throw new Exception("esito " + job.LastOutcome + " (" + job.SummaryText + ") " + misure);
+                            if (job.FilesDone != n) throw new Exception("conteggio file sbagliato: " + job.FilesDone + " invece di " + n + " " + misure);
+                            if (bloccoMaxMs > SogliaBloccoMs) throw new Exception("finestra bloccata troppo a lungo " + misure);
+                            esito = "SELFTEST_OK " + misure;
+                            t.Stop();
+                            win.Close();
+                        }
+                        catch (Exception ex)
+                        {
+                            esito = "SELFTEST_FAIL: " + ex.Message;
+                            t.Stop();
+                            win.Close();
+                        }
+                    };
+                    t.Start();
+                };
+
+                app.Run(win);
+            }
+            catch (Exception ex)
+            {
+                esito = "SELFTEST_FAIL: " + ex.ToString();
+            }
+            try { File.WriteAllText(logPath, esito, Encoding.UTF8); } catch { }
+            return esito.StartsWith("SELFTEST_OK") ? 0 : 2;
+        }
+
+        // Finestra vera con un errore imprevisto: prima dentro il motore a lavoro iniziato, poi dentro la finestra.
+        // Il programma deve restare aperto, dire cosa è successo, e «Avvia coda» deve poi completare il lavoro.
+        private static int RunUiUnexpectedErrorSelfTest(string rootDir)
+        {
+            string logPath = Path.Combine(rootDir, "selftest_ui_errore_result.txt");
+            string esito = "SELFTEST_FAIL: non concluso";
+            try
+            {
+                Directory.CreateDirectory(rootDir);
+                // Scritto subito: se il programma cade di colpo resta questa riga come risultato.
+                File.WriteAllText(logPath, "SELFTEST_FAIL: il programma si è chiuso da solo", Encoding.UTF8);
+                string src = Path.Combine(rootDir, "src");
+                string dst = Path.Combine(rootDir, "dst");
+                Directory.CreateDirectory(src);
+                byte[] payload = new byte[64 * 1024];
+                new Random(789).NextBytes(payload);
+                for (int i = 0; i < 3; i++) File.WriteAllBytes(Path.Combine(src, "file" + i + ".bin"), payload);
+
+                TransferJob job = new TransferJob();
+                job.Kind = "Folder";
+                job.SourcePath = src;
+                job.DestPath = dst;
+                job.OpMode = "COPY";
+                job.SpeedMode = "NORMAL";
+                job.VerifyHash = true;
+
+                Dialogs.TestSummaryAnswer = true;
+                Dialogs.TestAlerts = new List<string>();
+                Application app = new Application();
+                InstallSafetyNet(app);
+                Window win = LoadMainWindow();
+                win.ShowInTaskbar = false;
+                win.ShowActivated = false;
+                win.WindowStartupLocation = WindowStartupLocation.Manual;
+                win.Left = -2400;
+                win.Top = -2400;
+                MainWindowController ctrl = new MainWindowController(win, new string[0], true);
+
+                win.ContentRendered += (s, e) =>
+                {
+                    ctrl.SelfTestPrepare(job);
+                    Task giro = null;
+                    int fase = 0;
+                    int avvisiPrima = 0;
+                    DateTime inizio = DateTime.UtcNow;
+                    DateTime attesaDa = DateTime.UtcNow;
+                    DispatcherTimer t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+                    t.Tick += (ts, te) =>
+                    {
+                        try
+                        {
+                            if ((DateTime.UtcNow - inizio).TotalSeconds > 60) throw new Exception("tempo scaduto in fase " + fase);
+                            if (fase == 0)
+                            {
+                                // Fase 1: errore imprevisto dentro il motore, a lavoro iniziato.
+                                TransferEngine.TestThrowUnexpected = true;
+                                giro = ctrl.SelfTestStartQueue();
+                                fase = 1;
+                            }
+                            else if (fase == 1)
+                            {
+                                if (!giro.IsCompleted) return;
+                                TransferEngine.TestThrowUnexpected = false;
+                                if (giro.IsFaulted)
+                                    throw new Exception("l'errore del motore è arrivato fino alla finestra: nel programma vero si sarebbe chiuso (" + giro.Exception.GetBaseException().Message + ")");
+                                if (ctrl.IsRunning) throw new Exception("dopo l'errore la coda risulta ancora in corso");
+                                if (job.LastOutcome != "ERRORE") throw new Exception("esito " + job.LastOutcome + " invece di ERRORE");
+                                if (string.IsNullOrEmpty(job.SummaryText) || job.SummaryText.IndexOf("guasto finto", StringComparison.OrdinalIgnoreCase) < 0)
+                                    throw new Exception("il lavoro non spiega l'errore: " + job.SummaryText);
+
+                                // Fase 2: errore imprevisto dentro la finestra (un aggiornamento dello schermo che va storto).
+                                avvisiPrima = Dialogs.TestAlerts.Count;
+                                win.Dispatcher.BeginInvoke(new Action(() => { throw new InvalidOperationException("guasto finto nella finestra"); }));
+                                attesaDa = DateTime.UtcNow;
+                                fase = 2;
+                            }
+                            else if (fase == 2)
+                            {
+                                if ((DateTime.UtcNow - attesaDa).TotalMilliseconds < 400) return;
+                                if (Dialogs.TestAlerts.Count <= avvisiPrima) throw new Exception("errore nella finestra: nessun avviso mostrato");
+                                string cartellaLog = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs");
+                                string[] registri = Directory.Exists(cartellaLog) ? Directory.GetFiles(cartellaLog, "errore_*.txt") : new string[0];
+                                if (registri.Length == 0) throw new Exception("errore nella finestra: nessun file errore_*.txt in logs");
+
+                                // Fase 3: dopo tutto questo «Avvia coda» deve completare il lavoro.
+                                giro = ctrl.SelfTestStartQueue();
+                                fase = 3;
+                            }
+                            else
+                            {
+                                if (!giro.IsCompleted) return;
+                                if (giro.IsFaulted) throw giro.Exception.GetBaseException();
+                                if (job.LastOutcome != "OK") throw new Exception("dopo l'errore la coda non ha completato: esito " + job.LastOutcome + " (" + job.SummaryText + ")");
+                                for (int i = 0; i < 3; i++)
+                                {
+                                    byte[] copia = File.ReadAllBytes(Path.Combine(dst, "file" + i + ".bin"));
+                                    if (copia.Length != payload.Length) throw new Exception("copia incompleta: file" + i + ".bin");
+                                    for (int k = 0; k < copia.Length; k++)
+                                        if (copia[k] != payload[k]) throw new Exception("copia diversa dall'originale: file" + i + ".bin");
+                                }
+                                esito = "SELFTEST_OK";
+                                t.Stop();
+                                win.Close();
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            esito = "SELFTEST_FAIL: " + ex.Message;
+                            t.Stop();
+                            win.Close();
+                        }
+                    };
+                    t.Start();
+                };
+
+                app.Run(win);
+            }
+            catch (Exception ex)
+            {
+                esito = "SELFTEST_FAIL: " + ex.ToString();
+            }
+            finally
+            {
+                TransferEngine.TestThrowUnexpected = false;
+            }
+            try { File.WriteAllText(logPath, esito, Encoding.UTF8); } catch { }
+            return esito == "SELFTEST_OK" ? 0 : 2;
         }
 
         public static Window LoadMainWindow()

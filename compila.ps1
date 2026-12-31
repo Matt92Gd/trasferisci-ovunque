@@ -17,7 +17,7 @@ $tmp = Join-Path ([IO.Path]::GetTempPath()) "trasf-compila-$PID"
 
 try {
     $verMatch = [regex]::Match([IO.File]::ReadAllText((Join-Path $src 'NativeStorage.cs'), [Text.Encoding]::UTF8), 'Versione\s*=\s*"([\d.]+)"')
-    $versione = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '2.0.0' }
+    $versione = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '2.0.1' }
 
     $asmInfo = @"
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]

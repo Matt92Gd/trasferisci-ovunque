@@ -35,6 +35,9 @@ namespace TrasferisciOvunque
         // Hook opzionale usato SOLO dalle prove automatiche per simulare corruzione di un file prima della verifica.
         public static Action<string, string> TestCorruptPartBeforeVerify = null;
 
+        // Hook usato SOLO dalle prove automatiche: simula un errore imprevisto dentro il motore, a lavoro iniziato.
+        public static bool TestThrowUnexpected = false;
+
         private readonly ManualResetEventSlim _pauseGate = new ManualResetEventSlim(true);
         private volatile bool _cancelRequested;
         private long _bytesDone;
@@ -61,10 +64,17 @@ namespace TrasferisciOvunque
             _pauseGate.Set();
         }
 
+        // Da chiamare all'inizio di ogni giro di coda: toglie l'annullamento e la pausa rimasti dal giro precedente.
+        // NON va chiamato a ogni lavoro, altrimenti un "Interrompi" premuto tra un lavoro e l'altro andrebbe perso.
         public void ResetControls()
         {
             _cancelRequested = false;
             _pauseGate.Set();
+            ResetCounters();
+        }
+
+        private void ResetCounters()
+        {
             Interlocked.Exchange(ref _bytesDone, 0);
             Interlocked.Exchange(ref _bytesResumed, 0);
         }
@@ -103,6 +113,8 @@ namespace TrasferisciOvunque
             return Task.Run(() => ExecuteJob(job, plan, reportFile, damagedRegistryPath, cb));
         }
 
+        // Un errore non previsto non deve uscire dal motore: farebbe chiudere il programma a metà coda.
+        // Il lavoro finisce come ERRORE (quindi SPOSTA non toglie altri originali) e la coda può continuare.
         public TransferResult ExecuteJob(
             TransferJob job,
             TransferPlan plan,
@@ -110,7 +122,46 @@ namespace TrasferisciOvunque
             string damagedRegistryPath,
             TransferCallbacks cb)
         {
-            ResetControls();
+            try
+            {
+                return ExecuteJobCore(job, plan, reportFile, damagedRegistryPath, cb);
+            }
+            catch (Exception ex)
+            {
+                string dettagli = ErrorLog.Save("motore di copia", ex);
+                string testo = "Errore imprevisto: " + ex.Message + ". Il lavoro si è fermato; i file già copiati restano dove sono."
+                    + (job != null && job.OpMode == "MOVE" ? " Gli originali vengono tolti solo dopo la verifica: controlla origine e destinazione prima di riprovare." : "")
+                    + (dettagli != null ? " Dettagli in " + dettagli : "");
+                try { if (cb != null && cb.OnLogLine != null) cb.OnLogLine("ERRORE imprevisto: " + ex.GetType().Name + ": " + ex.Message); } catch { }
+                try
+                {
+                    if (!string.IsNullOrEmpty(reportFile))
+                    {
+                        string rDir = Path.GetDirectoryName(reportFile);
+                        if (!string.IsNullOrEmpty(rDir) && !Directory.Exists(rDir)) Directory.CreateDirectory(rDir);
+                        File.AppendAllText(reportFile,
+                            (job != null ? job.AzioneLabel + ": " + job.OrigineLabel + "\r\n" : "") + "   ESITO: " + testo + "\r\n\r\n",
+                            new UTF8Encoding(true));
+                    }
+                }
+                catch { }
+                TransferResult tr = new TransferResult();
+                tr.Esito = "ERRORE";
+                tr.Stato = "Errore imprevisto";
+                tr.Testo = testo;
+                tr.BytesResumed = BytesResumed;
+                return tr;
+            }
+        }
+
+        private TransferResult ExecuteJobCore(
+            TransferJob job,
+            TransferPlan plan,
+            string reportFile,
+            string damagedRegistryPath,
+            TransferCallbacks cb)
+        {
+            ResetCounters();
             List<string> lines = new List<string>();
             bool overwrite = job.Conflitti == "SOSTITUISCI";
             bool move = job.OpMode == "MOVE";
@@ -149,6 +200,12 @@ namespace TrasferisciOvunque
                 tr.BytesResumed = BytesResumed;
                 return tr;
             };
+
+            if (_cancelRequested)
+                return finish("ANNULLATO", "Interrotto", "Interrotto prima di iniziare. Non è stato toccato niente.");
+
+            if (TestThrowUnexpected)
+                throw new InvalidOperationException("guasto finto per le prove automatiche");
 
             if (move && job.SpeedMode == "DAMAGED")
                 return finish("ERRORE", "Errore: solo COPIA", "Da un disco danneggiato si può solo COPIARE. Non è stato toccato niente.");
@@ -519,24 +576,48 @@ namespace TrasferisciOvunque
             List<string> notRemoved = new List<string>();
             if (move)
             {
-                // Se ci sono file già presenti uguali, li verifichiamo via hash prima di toccare gli originali!
+                // Prima di toccare gli originali: ogni copia che c'era già, in QUALSIASI destinazione (accettata solo per
+                // dimensione e data, quindi non riscritta né verificata in questo giro), va confrontata via hash con l'originale.
                 for (int i = 0; i < plan.Voci.Count; i++)
                 {
+                    if (_cancelRequested) break;
                     PlanEntry v = plan.Voci[i];
-                    if (v.Stato == FileState.Uguale && v.Ok)
+                    if (!v.Ok) continue;
+
+                    List<string> preesistenti = new List<string>();
+                    if (v.Stato == FileState.Uguale && dests.Count == 1) preesistenti.Add(dests[0]);
+                    if (v.GiaPresentiIn != null) preesistenti.AddRange(v.GiaPresentiIn);
+                    if (preesistenti.Count == 0) continue;
+
+                    string sFull = NativeStorage.CombinePath(plan.Src, v.Rel);
+                    string problema = null;
+                    try
                     {
-                        string sFull = NativeStorage.CombinePath(plan.Src, v.Rel);
-                        string dFull = NativeStorage.CombinePath(dests[0], v.Rel);
                         string hs = HashFactory.ComputeFileHex(sFull, job.HashMode, -1, () => _cancelRequested, null);
-                        string hd = HashFactory.ComputeFileHex(dFull, job.HashMode, -1, () => _cancelRequested, null);
-                        if (hs == null || hd == null || !string.Equals(hs, hd, StringComparison.OrdinalIgnoreCase) || NativeStorage.IsSameFile(sFull, dFull))
+                        for (int d = 0; d < preesistenti.Count && problema == null; d++)
                         {
-                            v.Ok = false;
-                            v.Nota = "verifica pre-rimozione fallita su file già presente";
-                            totalPlanErrors++;
+                            string dFull = NativeStorage.CombinePath(preesistenti[d], v.Rel);
+                            string hd = HashFactory.ComputeFileHex(dFull, job.HashMode, -1, () => _cancelRequested, null);
+                            if (hs == null || hd == null) problema = "verifica interrotta";
+                            else if (!string.Equals(hs, hd, StringComparison.OrdinalIgnoreCase)) problema = "contenuto diverso dall'originale in " + preesistenti[d];
+                            else if (NativeStorage.IsSameFile(sFull, dFull)) problema = "è lo stesso file dell'originale in " + preesistenti[d];
                         }
                     }
+                    catch (Exception ex) { problema = ex.Message; }
+
+                    if (_cancelRequested) break;
+                    if (problema != null)
+                    {
+                        v.Ok = false;
+                        v.Nota = "verifica pre-rimozione fallita su file già presente: " + problema;
+                        totalPlanErrors++;
+                        log("ERRORE  " + v.Rel + ": " + v.Nota);
+                        if (cb != null && cb.OnFileUpdate != null) cb.OnFileUpdate(v, 0, "Errore", "", v.Nota);
+                    }
                 }
+
+                if (_cancelRequested)
+                    return finish("ANNULLATO", "Interrotto", "Interrotto durante la verifica finale (" + copiedCount + " copiati): nessun originale è stato tolto.");
 
                 if (totalPlanErrors > 0)
                 {
@@ -651,7 +732,12 @@ namespace TrasferisciOvunque
                     {
                         FileInfo dfi = new FileInfo(fLong);
                         if (dfi.Length == entry.Len && NativeStorage.DateMatches(dfi.LastWriteTimeUtc, entry.Mt))
+                        {
+                            // Accettato senza riscriverlo: SPOSTA lo confronterà via hash prima di togliere l'originale.
+                            if (entry.GiaPresentiIn == null) entry.GiaPresentiIn = new List<string>();
+                            entry.GiaPresentiIn.Add(dests[d]);
                             continue;
+                        }
                     }
                     activeDests.Add(dests[d]);
                 }

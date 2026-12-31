@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Versione-2.0.0-38bdf8?style=flat-square" alt="Versione 2.0.0">
+  <img src="https://img.shields.io/badge/Versione-2.0.1-38bdf8?style=flat-square" alt="Versione 2.0.1">
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0ea5e9?style=flat-square" alt="Windows 10 e 11">
   <img src="https://img.shields.io/badge/C%23%20%2B%20WPF-.exe%20senza%20dipendenze-2563eb?style=flat-square" alt="C# e WPF eseguibile senza dipendenze">
-  <img src="https://img.shields.io/badge/Prove%20offline-20%20superate-22c55e?style=flat-square" alt="20 prove offline superate">
+  <img src="https://img.shields.io/badge/Prove%20offline-24%20superate-22c55e?style=flat-square" alt="24 prove offline superate">
 </p>
 
 <p align="center">
@@ -111,7 +111,7 @@ Tutto si compila e si testa su qualsiasi Windows 10/11 senza installare SDK este
 # Compila TrasferisciOvunque.exe
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\compila.ps1
 
-# Compila in %TEMP% ed esegue tutte le 20 prove automatiche isolate (compreso self-test exe standalone)
+# Compila in %TEMP% ed esegue tutte le 24 prove automatiche isolate (compresi i self-test dentro l'exe: motore e finestra)
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\prove.ps1
 ```
 
@@ -135,7 +135,7 @@ Su GitHub Actions:
 | `src/IconGenerator.cs` | Generatore icona vettoriale multi-risoluzione (`.ico` / `.png`) |
 | `src/Program.cs` | Entry point WPF, caricamento risorse e gestione argomenti |
 | `compila.ps1` | Script di build a zero dipendenze con `csc.exe` (.NET 4.8) |
-| `prove.ps1` | Suite di 20 prove automatiche isolate in `%TEMP%` (incluso self-test exe standalone) |
+| `prove.ps1` | Suite di 24 prove automatiche isolate in `%TEMP%` (inclusi i self-test dentro l'exe: motore e finestra) |
 | `Trasferisci Ovunque.bat` | Launcher rapido per avviare `TrasferisciOvunque.exe` |
 | `docs/` | Icona e schermate dell'interfaccia usate nel README |
 

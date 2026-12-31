@@ -1146,6 +1146,48 @@ namespace TrasferisciOvunque
 
         private async void StartQueueRun(bool dryRunOnly)
         {
+            await RunQueueAsync(dryRunOnly);
+        }
+
+        // Rete di sicurezza del giro di coda: un errore imprevisto (analisi, finestra, fine giro) non chiude il programma.
+        // Rimette a posto i pulsanti, salva i dettagli in logs e lo dice; «Avvia coda» poi riparte.
+        private async Task RunQueueAsync(bool dryRunOnly)
+        {
+            try
+            {
+                await RunQueueCoreAsync(dryRunOnly);
+            }
+            catch (Exception ex)
+            {
+                string dettagli = ErrorLog.Save("giro di coda", ex);
+                try
+                {
+                    if (_activeJob != null)
+                    {
+                        _activeJob.LastOutcome = "ERRORE";
+                        _activeJob.Stato = "Errore imprevisto";
+                        _activeJob.SummaryText = "Errore imprevisto: " + ex.Message;
+                        _activeJob.NeedsAttention = true;
+                    }
+                    _activeJob = null;
+                    _isRunning = false;
+                    SetRunningButtons(false);
+                    _sideLiveCard.Visibility = Visibility.Collapsed;
+                    NativeStorage.SetKeepAwake(false);
+                    _txtLiveHeadline.Text = "Errore imprevisto: la coda si è fermata. Premi Avvia coda per riprovare.";
+                    UpdateFilterCounts();
+                    UpdateSelectedJobView();
+                }
+                catch { }
+                Dialogs.ShowAlert(_win, "Errore imprevisto",
+                    "La coda si è fermata per un errore non previsto: " + ex.Message
+                    + "\n\nI file già copiati restano dove sono. Premi «Avvia coda» per riprovare."
+                    + (dettagli != null ? "\n\nDettagli salvati in:\n" + dettagli : ""), "ERROR");
+            }
+        }
+
+        private async Task RunQueueCoreAsync(bool dryRunOnly)
+        {
             if (_isRunning) return;
             List<TransferJob> pending = new List<TransferJob>();
             for (int i = 0; i < _queue.Count; i++)
@@ -1205,6 +1247,8 @@ namespace TrasferisciOvunque
                 return;
             }
 
+            // Nuovo giro di coda: toglie l'"Interrompi" (o la pausa) rimasto dal giro precedente, altrimenti la coda non ripartirebbe.
+            _engine.ResetControls();
             _isRunning = true;
             _peakSpeedMBs = 0;
             SetRunningButtons(true);
@@ -1233,6 +1277,9 @@ namespace TrasferisciOvunque
                         job.Stato = "In corso...";
                         job.NeedsAttention = false;
                         job.SpeedHistoryMBs.Clear();
+                        // Stacca le liste mentre si riempiono: con migliaia di file ogni aggiunta ridisegnerebbe la lista.
+                        _lvFiles.ItemsSource = null;
+                        _lvIssues.ItemsSource = null;
                         job.Files.Clear();
                         job.LogLines.Clear();
                         job.FilesDone = 0;
@@ -1254,7 +1301,7 @@ namespace TrasferisciOvunque
                     {
                         FileTransferView fv;
                         if (!fileMap.TryGetValue(entry.Rel, out fv)) return;
-                        bool isTerminal = status == "Verificato" || status == "Copiato" || status == "Già presente" || status == "Saltato" || status == "Illeggibile" || status == "Errore";
+                        bool isTerminal = IsTerminalFileStatus(status);
                         long nowTicks = DateTime.UtcNow.Ticks;
                         long prevTicks = Interlocked.Read(ref lastUiTicks);
                         if (!isTerminal && (nowTicks - prevTicks) < 120 * TimeSpan.TicksPerMillisecond) return;
@@ -1262,23 +1309,17 @@ namespace TrasferisciOvunque
 
                         _win.Dispatcher.BeginInvoke(new Action(() =>
                         {
+                            // Conteggio dei file conclusi tenuto a mano a mano: ricontare tutta la lista a ogni file
+                            // bloccava la finestra con decine di migliaia di file.
+                            bool wasTerminal = IsTerminalFileStatus(fv.Status);
                             fv.Copied = copied;
                             fv.Status = status;
                             if (!string.IsNullOrEmpty(hash)) fv.Checksum = hash;
                             if (!string.IsNullOrEmpty(note)) fv.Note = note;
                             fv.NeedsAttention = status == "Errore" || status == "Illeggibile" || status == "Saltato";
                             if (fv.NeedsAttention) job.NeedsAttention = true;
-                            if (isTerminal)
-                            {
-                                int doneCount = 0;
-                                for (int c = 0; c < job.Files.Count; c++)
-                                {
-                                    string st = job.Files[c].Status;
-                                    if (st == "Verificato" || st == "Copiato" || st == "Già presente" || st == "Saltato" || st == "Illeggibile" || st == "Errore")
-                                        doneCount++;
-                                }
-                                job.FilesDone = doneCount;
-                            }
+                            if (isTerminal && !wasTerminal) job.FilesDone++;
+                            else if (!isTerminal && wasTerminal) job.FilesDone--;
                         }));
                     };
 
@@ -1286,9 +1327,11 @@ namespace TrasferisciOvunque
                     {
                         _win.Dispatcher.BeginInvoke(new Action(() =>
                         {
-                            job.LogLines.Add("[" + DateTime.Now.ToString("HH:mm:ss") + "] " + msg);
+                            string riga = "[" + DateTime.Now.ToString("HH:mm:ss") + "] " + msg;
+                            job.LogLines.Add(riga);
+                            // Aggiunge solo la riga nuova: riscrivere tutto il registro a ogni riga bloccava la finestra con tanti errori.
                             if (_lvQueue.SelectedItem == job)
-                                _txtJobLog.Text = string.Join(Environment.NewLine, new List<string>(job.LogLines).ToArray());
+                                _txtJobLog.AppendText((_txtJobLog.Text.Length > 0 ? Environment.NewLine : "") + riga);
                         }));
                     };
 
@@ -1384,6 +1427,12 @@ namespace TrasferisciOvunque
                     catch { }
                 }
             }
+        }
+
+        private static bool IsTerminalFileStatus(string status)
+        {
+            return status == "Verificato" || status == "Copiato" || status == "Già presente"
+                || status == "Saltato" || status == "Illeggibile" || status == "Errore";
         }
 
         private void SetRunningButtons(bool running)
@@ -1536,29 +1585,52 @@ namespace TrasferisciOvunque
             _pbVerify.Value = 0;
             _lvVerify.ItemsSource = null;
 
-            List<ChecksumRecord> results = await Task.Run(() =>
-                ChecksumManifest.VerifyManifest(mf, folder, () => _verifyCancel, (idx, tot, rel) =>
-                {
-                    _win.Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        _pbVerify.Value = tot > 0 ? idx * 100.0 / tot : 0;
-                        _txtVerifyStatus.Text = string.Format("Controllo {0}/{1}: {2}", idx, tot, rel);
-                    }));
-                }, null));
-
-            int ok = 0, bad = 0, miss = 0;
-            for (int i = 0; i < results.Count; i++)
+            try
             {
-                if (results[i].Status == "OK") ok++;
-                else if (results[i].Status == "MANCANTE") miss++;
-                else if (results[i].Status == "MODIFICATO" || results[i].Status == "ERRORE") bad++;
-            }
-            _lvVerify.ItemsSource = results;
-            _pbVerify.Value = _verifyCancel ? _pbVerify.Value : 100;
-            _txtVerifyStatus.Text = _verifyCancel
-                ? "Verifica interrotta."
-                : string.Format("Verifica completata: {0} integri, {1} modificati/errori, {2} mancanti.", ok, bad, miss);
+                List<ChecksumRecord> results = await Task.Run(() =>
+                    ChecksumManifest.VerifyManifest(mf, folder, () => _verifyCancel, (idx, tot, rel) =>
+                    {
+                        _win.Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            _pbVerify.Value = tot > 0 ? idx * 100.0 / tot : 0;
+                            _txtVerifyStatus.Text = string.Format("Controllo {0}/{1}: {2}", idx, tot, rel);
+                        }));
+                    }, null));
 
+                int ok = 0, bad = 0, miss = 0;
+                for (int i = 0; i < results.Count; i++)
+                {
+                    if (results[i].Status == "OK") ok++;
+                    else if (results[i].Status == "MANCANTE") miss++;
+                    else if (results[i].Status == "MODIFICATO" || results[i].Status == "ERRORE") bad++;
+                }
+                _lvVerify.ItemsSource = results;
+                _pbVerify.Value = _verifyCancel ? _pbVerify.Value : 100;
+                _txtVerifyStatus.Text = _verifyCancel
+                    ? "Verifica interrotta."
+                    : string.Format("Verifica completata: {0} integri, {1} modificati/errori, {2} mancanti.", ok, bad, miss);
+            }
+            catch (Exception ex)
+            {
+                ReportVerifyError("Verifica", "verifica elenco checksum", ex);
+            }
+            finally
+            {
+                EndVerifyRun();
+            }
+        }
+
+        // Un errore imprevisto nella scheda Verifica non chiude il programma: lo dice e salva i dettagli in logs.
+        private void ReportVerifyError(string titolo, string dove, Exception ex)
+        {
+            string dettagli = ErrorLog.Save(dove, ex);
+            _txtVerifyStatus.Text = "Errore imprevisto: " + ex.Message;
+            Dialogs.ShowAlert(_win, titolo, "Operazione non riuscita per un errore non previsto: " + ex.Message
+                + (dettagli != null ? "\n\nDettagli salvati in:\n" + dettagli : ""), "ERROR");
+        }
+
+        private void EndVerifyRun()
+        {
             _isVerifying = false;
             _btnRunVerify.IsEnabled = true;
             _btnGenXxh.IsEnabled = true;
@@ -1586,34 +1658,56 @@ namespace TrasferisciOvunque
             _pbVerify.Value = 0;
             _lvVerify.ItemsSource = null;
 
-            List<ChecksumRecord> results = await Task.Run(() =>
-                ChecksumManifest.GenerateForFolder(folder, kind, outPath, () => _verifyCancel, (idx, tot, rel) =>
-                {
-                    _win.Dispatcher.BeginInvoke(new Action(() =>
+            try
+            {
+                List<ChecksumRecord> results = await Task.Run(() =>
+                    ChecksumManifest.GenerateForFolder(folder, kind, outPath, () => _verifyCancel, (idx, tot, rel) =>
                     {
-                        _pbVerify.Value = tot > 0 ? idx * 100.0 / tot : 0;
-                        _txtVerifyStatus.Text = string.Format("Calcolo {0} ({1}/{2}): {3}", HashFactory.Label(kind), idx, tot, rel);
-                    }));
-                }, null));
+                        _win.Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            _pbVerify.Value = tot > 0 ? idx * 100.0 / tot : 0;
+                            _txtVerifyStatus.Text = string.Format("Calcolo {0} ({1}/{2}): {3}", HashFactory.Label(kind), idx, tot, rel);
+                        }));
+                    }, null));
 
-            _lvVerify.ItemsSource = results;
-            _pbVerify.Value = _verifyCancel ? _pbVerify.Value : 100;
-            if (!_verifyCancel)
-            {
-                _txtVerifyManifest.Text = outPath;
-                _txtVerifyStatus.Text = string.Format("Creato elenco {0} ({1} file): {2}", HashFactory.Label(kind), results.Count, Path.GetFileName(outPath));
+                _lvVerify.ItemsSource = results;
+                _pbVerify.Value = _verifyCancel ? _pbVerify.Value : 100;
+                if (!_verifyCancel)
+                {
+                    _txtVerifyManifest.Text = outPath;
+                    _txtVerifyStatus.Text = string.Format("Creato elenco {0} ({1} file): {2}", HashFactory.Label(kind), results.Count, Path.GetFileName(outPath));
+                }
+                else
+                {
+                    _txtVerifyStatus.Text = "Creazione elenco interrotta.";
+                }
             }
-            else
+            catch (Exception ex)
             {
-                _txtVerifyStatus.Text = "Creazione elenco interrotta.";
+                ReportVerifyError("Genera elenco", "creazione elenco checksum", ex);
             }
-
-            _isVerifying = false;
-            _btnRunVerify.IsEnabled = true;
-            _btnGenXxh.IsEnabled = true;
-            _btnGenSha.IsEnabled = true;
-            _btnCancelVerify.IsEnabled = false;
+            finally
+            {
+                EndVerifyRun();
+            }
         }
+
+        // ==================== AUTO-COLLAUDO DELLA FINESTRA (--self-test-ui, SOLO CARTELLE FINTE) ====================
+        public bool IsRunning { get { return _isRunning; } }
+
+        public void SelfTestPrepare(TransferJob job)
+        {
+            _queue.Clear();
+            _queue.Add(job);
+            _chkSound.IsChecked = false;
+            _chkNtfy.IsChecked = false;
+            _chkKeepAwake.IsChecked = false;
+            _rbAfterNone.IsChecked = true;
+        }
+
+        // Stessi percorsi dei pulsanti "Avvia coda" e "Interrompi".
+        public Task SelfTestStartQueue() { return RunQueueAsync(false); }
+        public void SelfTestInterrupt() { CancelRun(); }
 
         // ==================== DEMO RENDER PER SCREENSHOT PULITI (NESSUN DATO REALE) ====================
         public void PopulateDemoForScreenshots()

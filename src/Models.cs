@@ -48,6 +48,8 @@ namespace TrasferisciOvunque
         public string Nota;
         public bool Rotto;
         public string Checksum;
+        // Destinazioni in cui il file c'era già ed è stato accettato solo per dimensione e data (non riscritto in questo giro).
+        public List<string> GiaPresentiIn;
     }
 
     public sealed class TransferPlan

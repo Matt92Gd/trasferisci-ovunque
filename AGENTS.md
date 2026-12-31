@@ -10,7 +10,7 @@ Programma Windows **v2** in C# 5 e WPF compilato in un unico `TrasferisciOvunque
 ## File principali
 - `src/`: codice C# 5 e XAML (`HashEngine.cs`, `Models.cs`, `NativeStorage.cs`, `TransferEngine.cs`, `FragileEngine.cs`, `MainWindow.xaml`, `MainWindowController.cs`, `Dialogs.cs`, `IconGenerator.cs`, `Program.cs`, `app.manifest`).
 - `compila.ps1`: genera l'icona e compila `TrasferisciOvunque.exe` con `/warn:4`.
-- `prove.ps1`: compila in `%TEMP%` ed esegue 20 prove automatiche isolate (compreso il self-test end-to-end dentro l'`.exe` standalone).
+- `prove.ps1`: compila in `%TEMP%` ed esegue 24 prove automatiche isolate (compresi i self-test dentro l'`.exe` standalone: motore con `--self-test`; finestra vera fuori schermo con `--self-test-ui` (Interrompi e ripartenza), `--self-test-ui-many` (20.000 file, finestra che non si blocca) e `--self-test-ui-errore` (errore imprevisto)).
 - `Trasferisci Ovunque.bat`: avvia `TrasferisciOvunque.exe` (o lo compila se assente).
 - `config.json`, `queue.json`, `danneggiati.txt`, `logs\` e `TrasferisciOvunque.exe` sono locali ed esclusi da Git (`.gitignore`).
 
@@ -22,7 +22,10 @@ Programma Windows **v2** in C# 5 e WPF compilato in un unico `TrasferisciOvunque
 ## Vincoli di sicurezza da non rompere
 - **COPIA** resta la scelta predefinita; mai cancellare file preesistenti nella destinazione senza scelta esplicita nel riepilogo.
 - **Scrittura atomica:** un file copiato a metà resta in `.trasf.part` e riceve il nome definitivo solo dopo copia (e verifica hash, quando attiva) riuscite.
-- **SPOSTA** attiva sempre la verifica hash su disco per ogni file e rimuove gli originali solo con 0 errori su tutto il lavoro.
+- **SPOSTA** attiva sempre la verifica hash su disco per ogni file e rimuove gli originali solo con 0 errori su tutto il lavoro. Anche le copie che c'erano già (in qualsiasi destinazione, accettate per dimensione e data) vanno confrontate via hash con l'originale prima di toglierlo.
+- **Interrompi** vale per il giro di coda in corso: `TransferEngine.ResetControls()` si chiama solo all'inizio di un giro (`RunQueueAsync`), mai dentro `ExecuteJob`, così un annullamento non va perso tra un lavoro e l'altro né resta acceso al giro dopo.
+- **Tanti file:** niente lavoro che cresce col numero di file a ogni aggiornamento della finestra. Il conteggio dei file conclusi (`FilesDone`) si aggiorna a mano a mano, mai ricontando tutta la lista; il registro si allunga con `AppendText`, mai riscritto per intero; le liste si staccano (`ItemsSource = null`) mentre si riempiono. La prova 23 misura il blocco più lungo della finestra con 20.000 file.
+- **Errori imprevisti:** il programma non deve chiudersi a metà di una copia. `TransferEngine.ExecuteJob` non lascia uscire eccezioni (il lavoro finisce come `ERRORE`), `RunQueueAsync` e la scheda Verifica rimettono a posto i pulsanti, `Program.InstallSafetyNet` ferma gli errori della finestra. I dettagli vanno in `logs\errore_*.txt` (`ErrorLog.Save`). Niente `async void` nuovi senza `try/catch`.
 - La modalità **Disco danneggiato** resta solo in COPIA, legge un file alla volta senza insistere sui settori illeggibili e registra i file guasti in `danneggiati.txt`.
 - Le notifiche `ntfy` contengono **solo conteggi numerici**, mai nomi di file o percorsi.
 

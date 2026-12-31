@@ -1,6 +1,6 @@
 name: Controlli
 
-# Compila TrasferisciOvunque.exe (.NET 4.8) ed esegue tutte le 20 prove automatiche in %TEMP%.
+# Compila TrasferisciOvunque.exe (.NET 4.8) ed esegue tutte le 24 prove automatiche in %TEMP%.
 on:
   push:
   pull_request:

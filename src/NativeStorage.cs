@@ -10,7 +10,7 @@ namespace TrasferisciOvunque
 {
     public static class NativeStorage
     {
-        public const string Versione = "2.0.0";
+        public const string Versione = "2.0.1";
         public static string ProgramDir = AppDomain.CurrentDomain.BaseDirectory;
 
         [StructLayout(LayoutKind.Sequential)]

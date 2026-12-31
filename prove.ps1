@@ -560,6 +560,120 @@ try {
         $txt = if (Test-Path -LiteralPath $resFile) { [System.IO.File]::ReadAllText($resFile, [System.Text.Encoding]::UTF8) } else { 'nessun file risultato' }
         Assert-Vero ($p20.ExitCode -eq 0 -and $txt -eq 'SELFTEST_OK') "Self-test standalone fallito (ExitCode=$($p20.ExitCode)): $txt"
     }
+
+    # 21. SPOSTA su 2 destinazioni: un file gia' presente nella 2a destinazione (stessa dimensione e data) va confrontato via hash prima di togliere gli originali
+    Invoke-Prova '21. SPOSTA su 2 destinazioni: file gia presente nella 2a verificato via hash (se diverso nessun originale tolto)' {
+        # 21a: nella 2a destinazione c'e' gia' un file con stessa dimensione e data ma 1 byte diverso -> niente originali tolti
+        $src = Join-Path $radice 't21a\src'
+        $dst1 = Join-Path $radice 't21a\dst1'
+        $dst2 = Join-Path $radice 't21a\dst2'
+        [void][System.IO.Directory]::CreateDirectory($src)
+        [void][System.IO.Directory]::CreateDirectory($dst2)
+        $buono = New-Object byte[] 20000; $altro = New-Object byte[] 9000
+        (New-Object System.Random 211).NextBytes($buono)
+        (New-Object System.Random 212).NextBytes($altro)
+        $falso = [byte[]]$buono.Clone()
+        $falso[777] = $falso[777] -bxor 0xFF
+        [System.IO.File]::WriteAllBytes((Join-Path $src 'foto.bin'), $buono)
+        [System.IO.File]::WriteAllBytes((Join-Path $src 'altro.bin'), $altro)
+        [System.IO.File]::WriteAllBytes((Join-Path $dst2 'foto.bin'), $falso)
+        [System.IO.File]::SetLastWriteTimeUtc((Join-Path $dst2 'foto.bin'), [System.IO.File]::GetLastWriteTimeUtc((Join-Path $src 'foto.bin')))
+        $rifFalso = "$radice\t21a\rif_falso.bin"
+        [System.IO.File]::WriteAllBytes($rifFalso, $falso)
+
+        $job = New-Object TrasferisciOvunque.TransferJob
+        $job.SourcePath = $src; $job.DestPath = $dst1
+        $job.ExtraDestPaths.Add($dst2)
+        $job.OpMode = 'MOVE'; $job.VerifyHash = $true
+
+        $plan = [TrasferisciOvunque.NativeStorage]::AnalyzePlan($src, $dst1, [string[]]@($dst2), $null, $null, $null)
+        $res = (New-Object TrasferisciOvunque.TransferEngine).ExecuteJob($job, $plan, "$radice\t21a\resoconto.txt", "$radice\t21a\danni.txt", $null)
+
+        Assert-Vero ($res.Esito -eq 'ERRORE') "21a: atteso ERRORE, ottenuto $($res.Esito) ($($res.Testo))"
+        Assert-Vero (Test-Path -LiteralPath (Join-Path $src 'foto.bin')) '21a: foto.bin doveva restare in origine!'
+        Assert-Vero (Test-Path -LiteralPath (Join-Path $src 'altro.bin')) '21a: altro.bin doveva restare in origine!'
+        Assert-StessiByte $rifFalso (Join-Path $dst2 'foto.bin')
+
+        # 21b: stessa situazione ma il file gia' presente e' davvero identico -> SPOSTA riesce e toglie gli originali
+        $src = Join-Path $radice 't21b\src'
+        $dst1 = Join-Path $radice 't21b\dst1'
+        $dst2 = Join-Path $radice 't21b\dst2'
+        [void][System.IO.Directory]::CreateDirectory($src)
+        [void][System.IO.Directory]::CreateDirectory($dst2)
+        [System.IO.File]::WriteAllBytes((Join-Path $src 'foto.bin'), $buono)
+        [System.IO.File]::WriteAllBytes((Join-Path $src 'altro.bin'), $altro)
+        [System.IO.File]::WriteAllBytes((Join-Path $dst2 'foto.bin'), $buono)
+        [System.IO.File]::SetLastWriteTimeUtc((Join-Path $dst2 'foto.bin'), [System.IO.File]::GetLastWriteTimeUtc((Join-Path $src 'foto.bin')))
+        $rifBuono = "$radice\t21b\rif_buono.bin"; $rifAltro = "$radice\t21b\rif_altro.bin"
+        [System.IO.File]::WriteAllBytes($rifBuono, $buono); [System.IO.File]::WriteAllBytes($rifAltro, $altro)
+
+        $job = New-Object TrasferisciOvunque.TransferJob
+        $job.SourcePath = $src; $job.DestPath = $dst1
+        $job.ExtraDestPaths.Add($dst2)
+        $job.OpMode = 'MOVE'; $job.VerifyHash = $true
+
+        $plan = [TrasferisciOvunque.NativeStorage]::AnalyzePlan($src, $dst1, [string[]]@($dst2), $null, $null, $null)
+        $res = (New-Object TrasferisciOvunque.TransferEngine).ExecuteJob($job, $plan, "$radice\t21b\resoconto.txt", "$radice\t21b\danni.txt", $null)
+
+        Assert-Vero ($res.Esito -eq 'OK') "21b: atteso OK, ottenuto $($res.Esito) ($($res.Testo))"
+        Assert-StessiByte $rifBuono (Join-Path $dst1 'foto.bin')
+        Assert-StessiByte $rifBuono (Join-Path $dst2 'foto.bin')
+        Assert-StessiByte $rifAltro (Join-Path $dst1 'altro.bin')
+        Assert-StessiByte $rifAltro (Join-Path $dst2 'altro.bin')
+        Assert-Vero (-not (Test-Path -LiteralPath $src)) '21b: la cartella origine doveva essere rimossa dopo SPOSTA'
+    }
+
+    # 22. Finestra vera (fuori schermo) dentro l'exe: Interrompi a meta' di un file grande, poi Avvia coda deve ripartire e finire
+    Invoke-Prova '22. Dopo Interrompi, Avvia coda riparte e completa il lavoro (finestra vera dentro exe)' {
+        $t22 = Join-Path $radice 't22_app'
+        [void][System.IO.Directory]::CreateDirectory($t22)
+        $exe22 = Join-Path $t22 'TrasferisciOvunque.exe'
+        Copy-Item -LiteralPath $exeTest -Destination $exe22 -Force
+        $dati22 = Join-Path $t22 'dati'
+        $p22 = Start-Process -FilePath $exe22 -ArgumentList '--self-test-ui', "`"$dati22`"" -PassThru
+        if (-not $p22.WaitForExit(120000)) {
+            try { $p22.Kill() } catch {}
+            throw 'Auto-collaudo finestra non concluso entro 120 secondi'
+        }
+        $resFile = Join-Path $dati22 'selftest_ui_result.txt'
+        $txt = if (Test-Path -LiteralPath $resFile) { [System.IO.File]::ReadAllText($resFile, [System.Text.Encoding]::UTF8) } else { 'nessun file risultato' }
+        Assert-Vero ($p22.ExitCode -eq 0 -and $txt -eq 'SELFTEST_OK') "Auto-collaudo finestra fallito (ExitCode=$($p22.ExitCode)): $txt"
+    }
+
+    Invoke-Prova '23. Con 20.000 file la finestra non resta bloccata e il conteggio dei file e giusto (finestra vera dentro exe)' {
+        $t23 = Join-Path $radice 't23_app'
+        [void][System.IO.Directory]::CreateDirectory($t23)
+        $exe23 = Join-Path $t23 'TrasferisciOvunque.exe'
+        Copy-Item -LiteralPath $exeTest -Destination $exe23 -Force
+        $dati23 = Join-Path $t23 'dati'
+        $p23 = Start-Process -FilePath $exe23 -ArgumentList '--self-test-ui-many', "`"$dati23`"" -PassThru
+        if (-not $p23.WaitForExit(300000)) {
+            try { $p23.Kill() } catch {}
+            throw 'Auto-collaudo con tanti file non concluso entro 300 secondi'
+        }
+        $resFile = Join-Path $dati23 'selftest_ui_molti_result.txt'
+        $txt = if (Test-Path -LiteralPath $resFile) { [System.IO.File]::ReadAllText($resFile, [System.Text.Encoding]::UTF8) } else { 'nessun file risultato' }
+        Assert-Vero ($p23.ExitCode -eq 0 -and $txt.StartsWith('SELFTEST_OK')) "Auto-collaudo con tanti file fallito (ExitCode=$($p23.ExitCode)): $txt"
+        Write-Host "      $txt"
+    }
+
+    Invoke-Prova '24. Un errore imprevisto (nel motore o nella finestra) non chiude il programma e la coda poi riparte (finestra vera dentro exe)' {
+        $t24 = Join-Path $radice 't24_app'
+        [void][System.IO.Directory]::CreateDirectory($t24)
+        $exe24 = Join-Path $t24 'TrasferisciOvunque.exe'
+        Copy-Item -LiteralPath $exeTest -Destination $exe24 -Force
+        $dati24 = Join-Path $t24 'dati'
+        $p24 = Start-Process -FilePath $exe24 -ArgumentList '--self-test-ui-errore', "`"$dati24`"" -PassThru
+        if (-not $p24.WaitForExit(120000)) {
+            try { $p24.Kill() } catch {}
+            throw 'Auto-collaudo errore imprevisto non concluso entro 120 secondi'
+        }
+        $resFile = Join-Path $dati24 'selftest_ui_errore_result.txt'
+        $txt = if (Test-Path -LiteralPath $resFile) { [System.IO.File]::ReadAllText($resFile, [System.Text.Encoding]::UTF8) } else { 'nessun file risultato' }
+        Assert-Vero ($p24.ExitCode -eq 0 -and $txt -eq 'SELFTEST_OK') "Auto-collaudo errore imprevisto fallito (ExitCode=$($p24.ExitCode)): $txt"
+        $logErrori = @(Get-ChildItem -LiteralPath (Join-Path $t24 'logs') -Filter 'errore_*.txt' -ErrorAction SilentlyContinue)
+        Assert-Vero ($logErrori.Count -ge 2) "Attesi almeno 2 file errore_*.txt in logs (motore e finestra), trovati $($logErrori.Count)"
+    }
 }
 finally {
     try { [TrasferisciOvunque.FragileEngine]::Guasti = $null } catch {}

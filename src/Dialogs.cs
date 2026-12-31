@@ -66,6 +66,8 @@ namespace TrasferisciOvunque
         /// </summary>
         public static void ShowAlert(Window owner, string title, string message, string tone)
         {
+            // Solo per le prove automatiche: l'avviso viene annotato invece di aprire una finestra che aspetta un clic.
+            if (TestAlerts != null) { TestAlerts.Add(title + ": " + message); return; }
             string accent = tone == "ERROR" ? "#EF4444" : (tone == "WARN" ? "#F59E0B" : "#38BDF8");
             Window w = new Window();
             w.Title = title;
@@ -528,8 +530,14 @@ namespace TrasferisciOvunque
             return w.ShowDialog() == true ? chosen : null;
         }
 
+        // Hook usato SOLO dall'auto-collaudo della finestra (--self-test-ui): risponde al riepilogo senza mostrarlo.
+        public static bool? TestSummaryAnswer = null;
+        public static List<string> TestAlerts = null;
+
         public static bool ShowSummary(Window owner, List<TransferJob> jobs, Dictionary<string, TransferPlan> plans, string damagedRegistryPath, bool dryRunOnly)
         {
+            if (TestSummaryAnswer.HasValue) return TestSummaryAnswer.Value;
+
             Window w = new Window();
             w.Title = dryRunOnly ? "Simulazione (nessun file modificato)" : "Riepilogo prima di partire";
             w.Width = 860;
