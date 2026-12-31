@@ -1,6 +1,7 @@
 ﻿# ==============================================================================
-#  TRASFERISCI OVUNQUE - prove automatiche (solo cartelle finte in %TEMP%)
-#  Compatibile con Windows PowerShell 5.1. Non tocca dischi reali ne' dati utente.
+#  TRASFERISCI OVUNQUE v2 - prove automatiche (solo cartelle finte in %TEMP%)
+#  Compila TrasferisciOvunque.exe con csc.exe (.NET 4.8) e testa tutto il motore.
+#  Non tocca mai dischi reali ne' dati utente.
 # ==============================================================================
 $ErrorActionPreference = 'Stop'
 
@@ -38,33 +39,14 @@ function Assert-StessiByte {
     }
 }
 
-function New-SyncProva {
-    $s = [hashtable]::Synchronized(@{})
-    $s.CancelRequested = $false
-    $s.CurrentProcess = $null
-    $s.TransferredBytes = [long]0
-    $s.TotalBytes = [long]0
-    $s.Prog = New-Object Trasf.Avanzamento
-    $s.InControllo = $false
-    $s.CurrentFileName = ''
-    $s.Finito = $false
-    $s.Indice = 0
-    $s.Esiti = @()
-    $s.JobBase = [long]0
-    $s.JobPeso = [long]0
-    $s.Durata = ''
-    $s.ConFinestra = $false
-    $s.ChiediSalva = $false
-    return $s
-}
-
-$radice = Join-Path ([System.IO.Path]::GetTempPath()) ("trasf_prove_" + [guid]::NewGuid().ToString('N'))
+$radice = Join-Path ([System.IO.Path]::GetTempPath()) ("trasf_v2_prove_" + [guid]::NewGuid().ToString('N'))
 [void][System.IO.Directory]::CreateDirectory($radice)
+$exeTest = Join-Path $radice 'TrasferisciOvunque_test.exe'
 
 try {
-    # 1. Codifica UTF-8 con BOM + fine riga Windows (CRLF)
-    Invoke-Prova '1. Codifica UTF-8 con BOM e CRLF sui file .ps1' {
-        foreach ($nome in 'motore.ps1', 'trasferisci_ovunque.ps1', 'prove.ps1') {
+    # 1. Codifica UTF-8 con BOM + fine riga Windows (CRLF) sugli script PowerShell
+    Invoke-Prova '1. Codifica UTF-8 con BOM e CRLF su compila.ps1 e prove.ps1' {
+        foreach ($nome in 'compila.ps1', 'prove.ps1') {
             $p = Join-Path $script:Cartella $nome
             $b = [System.IO.File]::ReadAllBytes($p)
             $bom = ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)
@@ -77,7 +59,7 @@ try {
 
     # 2. Sintassi PowerShell 5.1
     Invoke-Prova '2. Sintassi PowerShell 5.1 senza errori' {
-        foreach ($nome in 'motore.ps1', 'trasferisci_ovunque.ps1', 'prove.ps1') {
+        foreach ($nome in 'compila.ps1', 'prove.ps1') {
             $p = Join-Path $script:Cartella $nome
             $tok = $null; $err = $null
             [void][System.Management.Automation.Language.Parser]::ParseFile($p, [ref]$tok, [ref]$err)
@@ -85,311 +67,440 @@ try {
         }
     }
 
-    # 3. Caricamento motore C# 5 e controllo statico opzioni robocopy
-    $motoreErr = ''
-    try {
-        . (Join-Path $script:Cartella 'motore.ps1')
-    }
-    catch {
-        $motoreErr = $_.Exception.Message
+    # 3. Compilazione pulita di TrasferisciOvunque.exe con compila.ps1
+    Invoke-Prova '3. Compilazione pulita di TrasferisciOvunque.exe (.NET 4.8)' {
+        $out = & (Join-Path $script:Cartella 'compila.ps1') -Uscita $exeTest 2>&1
+        Assert-Vero ($LASTEXITCODE -eq 0) "compila.ps1 fallito: $out"
+        Assert-Vero (Test-Path -LiteralPath $exeTest -PathType Leaf) 'Eseguibile di test non creato'
+        $len = (Get-Item -LiteralPath $exeTest).Length
+        Assert-Vero ($len -gt 30000) "Eseguibile troppo piccolo ($len byte)"
     }
 
-    Invoke-Prova '3. Caricamento motore C# e sicurezza argomenti robocopy' {
-        Assert-Vero ($motoreErr -eq '') "Errore caricamento motore.ps1: $motoreErr"
-        Assert-Vero ($null -ne ('Trasf.Motore' -as [type])) 'Tipo Trasf.Motore non caricato'
-        Assert-Vero ($null -ne ('Trasf.Fragile' -as [type])) 'Tipo Trasf.Fragile non caricato'
+    # Carica l'assembly compilato per le prove del motore
+    [void][System.Reflection.Assembly]::LoadFrom($exeTest)
+    [TrasferisciOvunque.NativeStorage]::ProgramDir = $script:Cartella
 
-        $pVuoto = New-Object Trasf.Piano
-        foreach ($op in 'COPY', 'MOVE') {
-            $jF = New-Lavoro -Kind 'Folder' -SourcePath "$radice\f_src" -DestPath "$radice\f_dst" -OpMode $op -SpeedMode 'NORMAL'
-            $argsF = Build-RobocopyArgs -Job $jF -LogFile "$radice\r.log" -Piano $pVuoto
-            $jN = New-Lavoro -Kind 'Files' -SourcePath "$radice\f_src" -FileNames @('a.txt') -DestPath "$radice\f_dst" -OpMode $op -SpeedMode 'NORMAL'
-            $argsN = Build-RobocopyArgs -Job $jN -Nomi @('a.txt') -LogFile "$radice\r.log" -Piano $pVuoto
-            foreach ($lista in @($argsF, $argsN)) {
-                foreach ($vietato in '/MIR', '/PURGE', '/MOV', '/MOVE') {
-                    Assert-Vero ($lista -notcontains $vietato) "Trovata opzione vietata $vietato con OpMode=$op"
-                }
-            }
+    # 4. Caricamento risorsa XAML MainWindow e controller in STA
+    Invoke-Prova '4. Caricamento UI WPF MainWindow.xaml dalla risorsa incapsulata' {
+        $resSta = & powershell.exe -NoProfile -STA -Command "[void][System.Reflection.Assembly]::LoadFrom('$exeTest'); `$w = [TrasferisciOvunque.Program]::LoadMainWindow(); `$c = New-Object TrasferisciOvunque.MainWindowController(`$w, [string[]]@(), `$true); if (`$w.FindName('SpeedCanvas') -and `$w.FindName('LvFiles')) { 'UI_OK' }"
+        Assert-Vero ($resSta -contains 'UI_OK') "Verifica XAML fallita: $resSta"
+    }
+
+    # 5. Vettori ufficiali XXH64 e SHA-256 (streaming multi-blocco)
+    Invoke-Prova '5. Vettori ufficiali XXH64 e SHA-256 (coerenza streaming)' {
+        $emptyXxh = [TrasferisciOvunque.HashFactory]::ComputeBytesHex([byte[]]@(), [TrasferisciOvunque.HashKind]::Xxh64)
+        Assert-Vero ($emptyXxh -eq 'ef46db3751d8e999') "XXH64 vuoto errato: $emptyXxh"
+
+        $emptySha = [TrasferisciOvunque.HashFactory]::ComputeBytesHex([byte[]]@(), [TrasferisciOvunque.HashKind]::Sha256)
+        Assert-Vero ($emptySha -eq 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855') "SHA-256 vuoto errato: $emptySha"
+
+        $abcBytes = [System.Text.Encoding]::ASCII.GetBytes('abc')
+        $abcSha = [TrasferisciOvunque.HashFactory]::ComputeBytesHex($abcBytes, [TrasferisciOvunque.HashKind]::Sha256)
+        Assert-Vero ($abcSha -eq 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad') "SHA-256 'abc' errato: $abcSha"
+
+        # Verifica streaming XXH64: calcolo in 1 colpo == calcolo a pezzetti irregolari
+        $big = New-Object byte[] 131077
+        (New-Object System.Random 77).NextBytes($big)
+        $oneShot = [TrasferisciOvunque.HashFactory]::ComputeBytesHex($big, [TrasferisciOvunque.HashKind]::Xxh64)
+        $h = New-Object TrasferisciOvunque.Xxh64Hasher
+        $pos = 0
+        foreach ($step in 1, 7, 19, 32, 63, 4096, 17, 50000) {
+            if ($pos -ge $big.Length) { break }
+            $take = [math]::Min($step, $big.Length - $pos)
+            $h.Update($big, $pos, $take)
+            $pos += $take
         }
+        if ($pos -lt $big.Length) { $h.Update($big, $pos, $big.Length - $pos) }
+        $streamed = $h.FinalizeHex()
+        Assert-Vero ($oneShot -eq $streamed) "XXH64 streaming diverso da one-shot: $oneShot vs $streamed"
     }
 
-    # 4. Controlli di sicurezza Test-Coppia
-    Invoke-Prova '4. Controlli sicurezza Test-Coppia' {
-        $src4 = Join-Path $radice 't4_src'
-        $sub4 = Join-Path $src4 'sotto'
-        $dst4 = Join-Path $radice 't4_dst'
-        [void][System.IO.Directory]::CreateDirectory($sub4)
-        [void][System.IO.Directory]::CreateDirectory($dst4)
-
-        $m1 = Test-Coppia -Src $src4 -Dst $src4 -OpMode 'COPY' -SoloFile $false
-        Assert-Vero ($m1 -ne '') 'Stessa cartella doveva essere rifiutata'
-
-        $m2 = Test-Coppia -Src $src4 -Dst $sub4 -OpMode 'COPY' -SoloFile $false
-        Assert-Vero ($m2 -ne '') 'Destinazione dentro origine doveva essere rifiutata'
-
-        $m3 = Test-Coppia -Src 'C:\' -Dst $dst4 -OpMode 'MOVE' -SoloFile $false
-        Assert-Vero ($m3 -ne '') 'MOVE su radice C:\ doveva essere rifiutato'
-
-        $m4 = Test-Coppia -Src $script:Cartella -Dst $dst4 -OpMode 'MOVE' -SoloFile $false
-        Assert-Vero ($m4 -ne '') 'MOVE sulla cartella del programma doveva essere rifiutato'
-    }
-
-    # 5. COPIA normale e protezione file diversi (LASCIA)
-    Invoke-Prova '5. COPIA normale e protezione file diversi (LASCIA)' {
-        $src = Join-Path $radice 't5\src'
-        $dst = Join-Path $radice 't5\dst'
-        [void][System.IO.Directory]::CreateDirectory((Join-Path $src 'sub'))
+    # 6. Controlli di sicurezza ValidatePair
+    Invoke-Prova '6. Controlli sicurezza ValidatePair (stessa cartella, subcartella, MOVE radice/app)' {
+        $src = Join-Path $radice 't6_src'
+        $sub = Join-Path $src 'sotto'
+        $dst = Join-Path $radice 't6_dst'
+        [void][System.IO.Directory]::CreateDirectory($sub)
         [void][System.IO.Directory]::CreateDirectory($dst)
-        [System.IO.File]::WriteAllText((Join-Path $src 'nuovo.txt'), 'contenuto-nuovo', [System.Text.Encoding]::UTF8)
-        [System.IO.File]::WriteAllText((Join-Path $src 'sub\altro.txt'), 'contenuto-sub', [System.Text.Encoding]::UTF8)
-        [System.IO.File]::WriteAllText((Join-Path $src 'conflitto.txt'), 'nuovo-origine', [System.Text.Encoding]::UTF8)
-        [System.IO.File]::WriteAllText((Join-Path $dst 'conflitto.txt'), 'vecchio-destinazione', [System.Text.Encoding]::UTF8)
 
-        $sync = New-SyncProva
-        $job = New-Lavoro -Kind 'Folder' -SourcePath $src -DestPath $dst -OpMode 'COPY' -SpeedMode 'NORMAL'
-        $job.Conflitti = 'LASCIA'
-        $piano = [Trasf.Motore]::Analizza($src, $dst, $null, $null, $null, $sync.Prog)
-        $res = Invoke-Trasferimento -Job $job -Piano $piano -Sync $sync -LogFile "$radice\t5\robo.log" -ReportFile "$radice\t5\resoconto.txt"
-
-        Assert-Vero ($res.Esito -eq 'AVVISI') "Esito atteso AVVISI, ottenuto $($res.Esito) ($($res.Testo))"
-        Assert-StessiByte (Join-Path $src 'nuovo.txt') (Join-Path $dst 'nuovo.txt')
-        Assert-StessiByte (Join-Path $src 'sub\altro.txt') (Join-Path $dst 'sub\altro.txt')
-        $testoConflitto = [System.IO.File]::ReadAllText((Join-Path $dst 'conflitto.txt'), [System.Text.Encoding]::UTF8)
-        Assert-Vero ($testoConflitto -eq 'vecchio-destinazione') "Il file diverso in destinazione e' stato sovrascritto: $testoConflitto"
-        foreach ($f in 'nuovo.txt', 'sub\altro.txt', 'conflitto.txt') {
-            Assert-Vero (Test-Path -LiteralPath (Join-Path $src $f) -PathType Leaf) "File origine mancante dopo COPIA: $f"
-        }
+        Assert-Vero ([TrasferisciOvunque.NativeStorage]::ValidatePair($src, $src, 'COPY', $false) -ne '') 'Stessa cartella doveva essere rifiutata'
+        Assert-Vero ([TrasferisciOvunque.NativeStorage]::ValidatePair($src, $sub, 'COPY', $false) -ne '') 'Destinazione dentro origine doveva essere rifiutata'
+        Assert-Vero ([TrasferisciOvunque.NativeStorage]::ValidatePair('C:\', $dst, 'MOVE', $false) -ne '') 'MOVE su C:\ doveva essere rifiutato'
+        Assert-Vero ([TrasferisciOvunque.NativeStorage]::ValidatePair($script:Cartella, $dst, 'MOVE', $false) -ne '') 'MOVE sulla cartella app doveva essere rifiutato'
     }
 
-    # 6. Esclusioni (compreso caso *.htm vs .html)
-    Invoke-Prova '6. Esclusioni esatte (*.htm non esclude .html)' {
-        $src = Join-Path $radice 't6\src'
-        $dst = Join-Path $radice 't6\dst'
-        [void][System.IO.Directory]::CreateDirectory((Join-Path $src 'node_modules'))
-        [System.IO.File]::WriteAllText((Join-Path $src 'pagina.html'), '<html>ok</html>', [System.Text.Encoding]::UTF8)
-        [System.IO.File]::WriteAllText((Join-Path $src 'vecchio.htm'), '<html>no</html>', [System.Text.Encoding]::UTF8)
-        [System.IO.File]::WriteAllText((Join-Path $src 'appunti.tmp'), 'tmp', [System.Text.Encoding]::UTF8)
-        [System.IO.File]::WriteAllText((Join-Path $src 'buono.txt'), 'buono', [System.Text.Encoding]::UTF8)
-        [System.IO.File]::WriteAllText((Join-Path $src 'node_modules\lib.js'), 'js', [System.Text.Encoding]::UTF8)
-
-        $escl = ConvertTo-Esclusioni '*.htm; *.tmp; node_modules'
-        Assert-Vero ($escl.Errore -eq '') "Errore esclusioni inatteso: $($escl.Errore)"
-        $sync = New-SyncProva
-        $job = New-Lavoro -Kind 'Folder' -SourcePath $src -DestPath $dst -OpMode 'COPY' -SpeedMode 'NORMAL' -Escludi $escl.Nomi
-        $piano = [Trasf.Motore]::Analizza($src, $dst, $null, $null, $escl.Nomi, $sync.Prog)
-        $res = Invoke-Trasferimento -Job $job -Piano $piano -Sync $sync -LogFile "$radice\t6\robo.log" -ReportFile "$radice\t6\resoconto.txt"
-
-        Assert-Vero ($res.Esito -eq 'OK') "Esito atteso OK, ottenuto $($res.Esito) ($($res.Testo))"
-        Assert-StessiByte (Join-Path $src 'pagina.html') (Join-Path $dst 'pagina.html')
-        Assert-StessiByte (Join-Path $src 'buono.txt') (Join-Path $dst 'buono.txt')
-        Assert-Vero (-not (Test-Path -LiteralPath (Join-Path $dst 'vecchio.htm'))) 'vecchio.htm doveva essere escluso'
-        Assert-Vero (-not (Test-Path -LiteralPath (Join-Path $dst 'appunti.tmp'))) 'appunti.tmp doveva essere escluso'
-        Assert-Vero (-not (Test-Path -LiteralPath (Join-Path $dst 'node_modules'))) 'node_modules doveva essere esclusa'
-    }
-
-    # 7. SPOSTA sicuro (caso riuscito)
-    Invoke-Prova '7. SPOSTA sicuro riuscito (copia, verifica e rimozione originali)' {
+    # 7. COPIA con hash XXH64 al volo + verifica su disco + protezione conflitti LASCIA
+    Invoke-Prova '7. COPIA XXH64 verificata e protezione file diversi (LASCIA)' {
         $src = Join-Path $radice 't7\src'
         $dst = Join-Path $radice 't7\dst'
         [void][System.IO.Directory]::CreateDirectory((Join-Path $src 'sub'))
-        $b1 = New-Object byte[] 4096
-        $b2 = New-Object byte[] 8192
+        [void][System.IO.Directory]::CreateDirectory($dst)
+        [System.IO.File]::WriteAllText((Join-Path $src 'nuovo.txt'), 'contenuto-nuovo-v2', [System.Text.Encoding]::UTF8)
+        [System.IO.File]::WriteAllText((Join-Path $src 'sub\altro.txt'), 'contenuto-sub-v2', [System.Text.Encoding]::UTF8)
+        [System.IO.File]::WriteAllText((Join-Path $src 'conflitto.txt'), 'nuovo-origine', [System.Text.Encoding]::UTF8)
+        [System.IO.File]::WriteAllText((Join-Path $dst 'conflitto.txt'), 'vecchio-destinazione', [System.Text.Encoding]::UTF8)
+
+        $job = New-Object TrasferisciOvunque.TransferJob
+        $job.Kind = 'Folder'; $job.SourcePath = $src; $job.DestPath = $dst
+        $job.OpMode = 'COPY'; $job.SpeedMode = 'NORMAL'; $job.VerifyHash = $true
+        $job.HashMode = [TrasferisciOvunque.HashKind]::Xxh64; $job.Conflitti = 'LASCIA'
+
+        $plan = [TrasferisciOvunque.NativeStorage]::AnalyzePlan($src, $dst, $null, $null, $null, $null)
+        $eng = New-Object TrasferisciOvunque.TransferEngine
+        $res = $eng.ExecuteJob($job, $plan, "$radice\t7\resoconto.txt", "$radice\t7\danni.txt", $null)
+
+        Assert-Vero ($res.Esito -eq 'AVVISI') "Esito atteso AVVISI, ottenuto $($res.Esito) ($($res.Testo))"
+        Assert-Vero ($res.VerifiedCount -eq 2) "Attesi 2 file verificati, ottenuti $($res.VerifiedCount)"
+        Assert-StessiByte (Join-Path $src 'nuovo.txt') (Join-Path $dst 'nuovo.txt')
+        Assert-StessiByte (Join-Path $src 'sub\altro.txt') (Join-Path $dst 'sub\altro.txt')
+        $cTxt = [System.IO.File]::ReadAllText((Join-Path $dst 'conflitto.txt'), [System.Text.Encoding]::UTF8)
+        Assert-Vero ($cTxt -eq 'vecchio-destinazione') "File diverso sovrascritto: $cTxt"
+        $parts = @(Get-ChildItem -LiteralPath $dst -Recurse -Filter '*.trasf.*' -Force -ErrorAction SilentlyContinue)
+        Assert-Vero ($parts.Count -eq 0) "Rimasti file temporanei .trasf.*: $($parts.Count)"
+    }
+
+    # 8. Esclusioni esatte (*.htm non esclude .html)
+    Invoke-Prova '8. Esclusioni esatte (*.htm non esclude .html)' {
+        $src = Join-Path $radice 't8\src'
+        $dst = Join-Path $radice 't8\dst'
+        [void][System.IO.Directory]::CreateDirectory((Join-Path $src 'node_modules'))
+        [System.IO.File]::WriteAllText((Join-Path $src 'pagina.html'), '<html>ok</html>', [System.Text.Encoding]::UTF8)
+        [System.IO.File]::WriteAllText((Join-Path $src 'vecchio.htm'), '<html>no</html>', [System.Text.Encoding]::UTF8)
+        [System.IO.File]::WriteAllText((Join-Path $src 'temp.tmp'), 'tmp', [System.Text.Encoding]::UTF8)
+        [System.IO.File]::WriteAllText((Join-Path $src 'node_modules\lib.js'), 'js', [System.Text.Encoding]::UTF8)
+
+        [string[]]$pats = $null; [string]$err = ''
+        $ok = [TrasferisciOvunque.NativeStorage]::ParseExclusions('*.htm; *.tmp; node_modules', [ref]$pats, [ref]$err)
+        Assert-Vero $ok "ParseExclusions fallito: $err"
+
+        $job = New-Object TrasferisciOvunque.TransferJob
+        $job.SourcePath = $src; $job.DestPath = $dst; $job.OpMode = 'COPY'; $job.VerifyHash = $true
+        foreach ($x in $pats) { $job.Escludi.Add($x) }
+
+        $plan = [TrasferisciOvunque.NativeStorage]::AnalyzePlan($src, $dst, $null, $null, $pats, $null)
+        $res = (New-Object TrasferisciOvunque.TransferEngine).ExecuteJob($job, $plan, "$radice\t8\resoconto.txt", "$radice\t8\danni.txt", $null)
+
+        Assert-Vero ($res.Esito -eq 'OK') "Esito atteso OK, ottenuto $($res.Esito)"
+        Assert-StessiByte (Join-Path $src 'pagina.html') (Join-Path $dst 'pagina.html')
+        Assert-Vero (-not (Test-Path -LiteralPath (Join-Path $dst 'vecchio.htm'))) 'vecchio.htm doveva essere escluso'
+        Assert-Vero (-not (Test-Path -LiteralPath (Join-Path $dst 'temp.tmp'))) 'temp.tmp doveva essere escluso'
+        Assert-Vero (-not (Test-Path -LiteralPath (Join-Path $dst 'node_modules'))) 'node_modules doveva essere esclusa'
+    }
+
+    # 9. SPOSTA sicuro riuscito con SHA-256
+    Invoke-Prova '9. SPOSTA sicuro riuscito (verifica SHA-256 + rimozione originali)' {
+        $src = Join-Path $radice 't9\src'
+        $dst = Join-Path $radice 't9\dst'
+        [void][System.IO.Directory]::CreateDirectory((Join-Path $src 'sub'))
+        $b1 = New-Object byte[] 16384; $b2 = New-Object byte[] 32768
         (New-Object System.Random 11).NextBytes($b1)
         (New-Object System.Random 22).NextBytes($b2)
         [System.IO.File]::WriteAllBytes((Join-Path $src 'uno.bin'), $b1)
         [System.IO.File]::WriteAllBytes((Join-Path $src 'sub\due.bin'), $b2)
+        $rif1 = "$radice\t9\rif1.bin"; $rif2 = "$radice\t9\rif2.bin"
+        [System.IO.File]::WriteAllBytes($rif1, $b1); [System.IO.File]::WriteAllBytes($rif2, $b2)
 
-        $rif1 = Join-Path $radice 't7\rif_uno.bin'
-        $rif2 = Join-Path $radice 't7\rif_due.bin'
-        [System.IO.File]::WriteAllBytes($rif1, $b1)
-        [System.IO.File]::WriteAllBytes($rif2, $b2)
+        $job = New-Object TrasferisciOvunque.TransferJob
+        $job.SourcePath = $src; $job.DestPath = $dst; $job.OpMode = 'MOVE'
+        $job.SpeedMode = 'FAST'; $job.VerifyHash = $true; $job.HashMode = [TrasferisciOvunque.HashKind]::Sha256
 
-        $sync = New-SyncProva
-        $job = New-Lavoro -Kind 'Folder' -SourcePath $src -DestPath $dst -OpMode 'MOVE' -SpeedMode 'NORMAL' -Completo $true
-        $piano = [Trasf.Motore]::Analizza($src, $dst, $null, $null, $null, $sync.Prog)
-        $res = Invoke-Trasferimento -Job $job -Piano $piano -Sync $sync -LogFile "$radice\t7\robo.log" -ReportFile "$radice\t7\resoconto.txt"
+        $plan = [TrasferisciOvunque.NativeStorage]::AnalyzePlan($src, $dst, $null, $null, $null, $null)
+        $res = (New-Object TrasferisciOvunque.TransferEngine).ExecuteJob($job, $plan, "$radice\t9\resoconto.txt", "$radice\t9\danni.txt", $null)
 
         Assert-Vero ($res.Esito -eq 'OK') "Esito atteso OK, ottenuto $($res.Esito) ($($res.Testo))"
         Assert-StessiByte $rif1 (Join-Path $dst 'uno.bin')
         Assert-StessiByte $rif2 (Join-Path $dst 'sub\due.bin')
-        Assert-Vero (-not (Test-Path -LiteralPath $src)) "La cartella origine doveva essere tolta dopo SPOSTA riuscito: $src"
+        Assert-Vero (-not (Test-Path -LiteralPath $src)) 'Cartella origine doveva essere rimossa dopo SPOSTA'
     }
 
-    # 8. SPOSTA sicuro con errore (nessun originale tolto)
-    Invoke-Prova '8. SPOSTA sicuro con errore non toglie alcun originale' {
-        $src = Join-Path $radice 't8\src'
-        $dst = Join-Path $radice 't8\dst'
+    # 10. Corruzione su disco intercettata: file NON promosso e SPOSTA non toglie alcun originale
+    Invoke-Prova '10. Verifica hash intercetta 1 byte corrotto: scarta .part e blocca SPOSTA' {
+        $src = Join-Path $radice 't10\src'
+        $dst = Join-Path $radice 't10\dst'
         [void][System.IO.Directory]::CreateDirectory($src)
-        [void][System.IO.Directory]::CreateDirectory((Join-Path $dst 'bloccato.txt'))
-        [System.IO.File]::WriteAllText((Join-Path $src 'ok.txt'), 'file-ok', [System.Text.Encoding]::UTF8)
-        [System.IO.File]::WriteAllText((Join-Path $src 'bloccato.txt'), 'file-bloccato', [System.Text.Encoding]::UTF8)
+        [void][System.IO.Directory]::CreateDirectory($dst)
+        $bOk = New-Object byte[] 8192; $bBad = New-Object byte[] 8192
+        (New-Object System.Random 31).NextBytes($bOk)
+        (New-Object System.Random 32).NextBytes($bBad)
+        [System.IO.File]::WriteAllBytes((Join-Path $src 'sano.bin'), $bOk)
+        [System.IO.File]::WriteAllBytes((Join-Path $src 'corrotto.bin'), $bBad)
 
-        $sync = New-SyncProva
-        $job = New-Lavoro -Kind 'Folder' -SourcePath $src -DestPath $dst -OpMode 'MOVE' -SpeedMode 'NORMAL' -Completo $true
-        $job.Conflitti = 'SOSTITUISCI'
-        $piano = [Trasf.Motore]::Analizza($src, $dst, $null, $null, $null, $sync.Prog)
-        $res = Invoke-Trasferimento -Job $job -Piano $piano -Sync $sync -LogFile "$radice\t8\robo.log" -ReportFile "$radice\t8\resoconto.txt"
+        $corruptAction = [Action[string, string]]{
+            param($rel, $partPath)
+            if ($rel -eq 'corrotto.bin') {
+                $bytes = [System.IO.File]::ReadAllBytes($partPath)
+                $bytes[100] = $bytes[100] -bxor 0xFF
+                [System.IO.File]::WriteAllBytes($partPath, $bytes)
+            }
+        }
+        [TrasferisciOvunque.TransferEngine]::TestCorruptPartBeforeVerify = $corruptAction
+        try {
+            $job = New-Object TrasferisciOvunque.TransferJob
+            $job.SourcePath = $src; $job.DestPath = $dst; $job.OpMode = 'MOVE'; $job.VerifyHash = $true
+            $plan = [TrasferisciOvunque.NativeStorage]::AnalyzePlan($src, $dst, $null, $null, $null, $null)
+            $res = (New-Object TrasferisciOvunque.TransferEngine).ExecuteJob($job, $plan, "$radice\t10\resoconto.txt", "$radice\t10\danni.txt", $null)
+        }
+        finally {
+            [TrasferisciOvunque.TransferEngine]::TestCorruptPartBeforeVerify = $null
+        }
 
-        Assert-Vero ($res.Esito -eq 'ERRORE') "Esito atteso ERRORE, ottenuto $($res.Esito) ($($res.Testo))"
-        Assert-Vero (Test-Path -LiteralPath (Join-Path $src 'ok.txt') -PathType Leaf) 'ok.txt doveva restare in origine'
-        Assert-Vero (Test-Path -LiteralPath (Join-Path $src 'bloccato.txt') -PathType Leaf) 'bloccato.txt doveva restare in origine'
+        Assert-Vero ($res.Esito -eq 'ERRORE') "Atteso ERRORE su corruzione, ottenuto $($res.Esito)"
+        Assert-Vero (-not (Test-Path -LiteralPath (Join-Path $dst 'corrotto.bin'))) 'Il file corrotto NON doveva ricevere il nome definitivo!'
+        Assert-Vero (Test-Path -LiteralPath (Join-Path $src 'sano.bin')) 'sano.bin doveva restare in origine!'
+        Assert-Vero (Test-Path -LiteralPath (Join-Path $src 'corrotto.bin')) 'corrotto.bin doveva restare in origine!'
     }
 
-    # 9. Modalita' Disco danneggiato (DAMAGED)
-    Invoke-Prova '9. Modalita Disco danneggiato (solo COPIA, salta illeggibili, nessun avanzo)' {
-        $t9 = Join-Path $radice 't9'
-        $src = Join-Path $t9 'src'
-        $dst = Join-Path $t9 'dst'
-        $logs = Join-Path $t9 'logs'
+    # 11. Ripresa a meta' di un file grande (.trasf.part valido)
+    Invoke-Prova '11. Ripresa a meta di un file grande da .trasf.part valido' {
+        $src = Join-Path $radice 't11\src'
+        $dst = Join-Path $radice 't11\dst'
+        [void][System.IO.Directory]::CreateDirectory($src)
+        [void][System.IO.Directory]::CreateDirectory($dst)
+
+        $big = New-Object byte[] 2097152 # 2 MB
+        (New-Object System.Random 55).NextBytes($big)
+        $srcFile = Join-Path $src 'video_grande.bin'
+        [System.IO.File]::WriteAllBytes($srcFile, $big)
+        $fi = Get-Item -LiteralPath $srcFile
+
+        # Prepara .trasf.part con il primo 1 MB esatto + .trasf.resume
+        $dstFinal = Join-Path $dst 'video_grande.bin'
+        $partPath = [TrasferisciOvunque.NativeStorage]::GetPartFilePath($dstFinal)
+        $metaPath = [TrasferisciOvunque.NativeStorage]::GetResumeMetaPath($dstFinal)
+        $half = New-Object byte[] 1048576
+        [Array]::Copy($big, 0, $half, 0, 1048576)
+        [System.IO.File]::WriteAllBytes($partPath, $half)
+        [System.IO.File]::WriteAllText($metaPath, "$($fi.Length)|$($fi.LastWriteTimeUtc.Ticks)|XXH64", [System.Text.Encoding]::UTF8)
+
+        $plan = [TrasferisciOvunque.NativeStorage]::AnalyzePlan($src, $dst, $null, $null, $null, $null)
+        Assert-Vero ($plan.Voci[0].Parziale -and $plan.Voci[0].DLen -eq 1048576) 'AnalyzePlan doveva rilevare il file parziale riprendibile'
+
+        $job = New-Object TrasferisciOvunque.TransferJob
+        $job.SourcePath = $src; $job.DestPath = $dst; $job.OpMode = 'COPY'; $job.VerifyHash = $true
+        $res = (New-Object TrasferisciOvunque.TransferEngine).ExecuteJob($job, $plan, "$radice\t11\resoconto.txt", "$radice\t11\danni.txt", $null)
+
+        Assert-Vero ($res.Esito -eq 'OK') "Esito atteso OK, ottenuto $($res.Esito) ($($res.Testo))"
+        Assert-Vero ($res.BytesResumed -eq 1048576) "Attesi 1048576 byte ripresi, ottenuti $($res.BytesResumed)"
+        Assert-StessiByte $srcFile $dstFinal
+        Assert-Vero (-not (Test-Path -LiteralPath $partPath)) '.trasf.part doveva essere promosso'
+        Assert-Vero (-not (Test-Path -LiteralPath $metaPath)) '.trasf.resume doveva essere rimosso'
+    }
+
+    # 12. Ripresa con .trasf.part corrotto (riparte pulito da 0)
+    Invoke-Prova '12. Ripresa con .trasf.part alterato riparte da capo pulita' {
+        $src = Join-Path $radice 't12\src'
+        $dst = Join-Path $radice 't12\dst'
+        [void][System.IO.Directory]::CreateDirectory($src)
+        [void][System.IO.Directory]::CreateDirectory($dst)
+
+        $big = New-Object byte[] 1048576
+        (New-Object System.Random 66).NextBytes($big)
+        $srcFile = Join-Path $src 'file.bin'
+        [System.IO.File]::WriteAllBytes($srcFile, $big)
+        $fi = Get-Item -LiteralPath $srcFile
+
+        $dstFinal = Join-Path $dst 'file.bin'
+        $partPath = [TrasferisciOvunque.NativeStorage]::GetPartFilePath($dstFinal)
+        $metaPath = [TrasferisciOvunque.NativeStorage]::GetResumeMetaPath($dstFinal)
+        $half = New-Object byte[] 524288
+        [Array]::Copy($big, 0, $half, 0, 524288)
+        $half[50] = $half[50] -bxor 0xAA # corrotto!
+        [System.IO.File]::WriteAllBytes($partPath, $half)
+        [System.IO.File]::WriteAllText($metaPath, "$($fi.Length)|$($fi.LastWriteTimeUtc.Ticks)|XXH64", [System.Text.Encoding]::UTF8)
+
+        $job = New-Object TrasferisciOvunque.TransferJob
+        $job.SourcePath = $src; $job.DestPath = $dst; $job.OpMode = 'COPY'; $job.VerifyHash = $true
+        $plan = [TrasferisciOvunque.NativeStorage]::AnalyzePlan($src, $dst, $null, $null, $null, $null)
+        $res = (New-Object TrasferisciOvunque.TransferEngine).ExecuteJob($job, $plan, "$radice\t12\resoconto.txt", "$radice\t12\danni.txt", $null)
+
+        Assert-Vero ($res.Esito -eq 'OK') "Esito atteso OK, ottenuto $($res.Esito)"
+        Assert-Vero ($res.BytesResumed -eq 0) "Con .part alterato doveva ripartire da 0 (BytesResumed=$($res.BytesResumed))"
+        Assert-StessiByte $srcFile $dstFinal
+    }
+
+    # 13. Pausa e Riprendi reali durante il trasferimento
+    Invoke-Prova '13. Pausa e Riprendi durante la copia (GENTLE)' {
+        $src = Join-Path $radice 't13\src'
+        $dst = Join-Path $radice 't13\dst'
+        [void][System.IO.Directory]::CreateDirectory($src)
+        $data = New-Object byte[] 1572864 # 1.5 MB (6 blocchi in GENTLE)
+        (New-Object System.Random 71).NextBytes($data)
+        [System.IO.File]::WriteAllBytes((Join-Path $src 'pausa.bin'), $data)
+
+        $job = New-Object TrasferisciOvunque.TransferJob
+        $job.SourcePath = $src; $job.DestPath = $dst; $job.OpMode = 'COPY'; $job.SpeedMode = 'GENTLE'; $job.VerifyHash = $true
+        $plan = [TrasferisciOvunque.NativeStorage]::AnalyzePlan($src, $dst, $null, $null, $null, $null)
+        $eng = New-Object TrasferisciOvunque.TransferEngine
+        $task = $eng.ExecuteJobAsync($job, $plan, "$radice\t13\resoconto.txt", "$radice\t13\danni.txt", $null)
+        Start-Sleep -Milliseconds 30
+        $eng.Pause()
+        Assert-Vero $eng.IsPaused 'Engine doveva risultare in pausa'
+        Start-Sleep -Milliseconds 120
+        $eng.Resume()
+        Assert-Vero (-not $eng.IsPaused) 'Engine doveva riprendere'
+        $res = $task.GetAwaiter().GetResult()
+
+        Assert-Vero ($res.Esito -eq 'OK') "Esito atteso OK, ottenuto $($res.Esito)"
+        Assert-StessiByte (Join-Path $src 'pausa.bin') (Join-Path $dst 'pausa.bin')
+    }
+
+    # 14. Copia multi-destinazione (1 lettura -> 2 destinazioni verificate)
+    Invoke-Prova '14. Copia multi-destinazione (1 origine -> 2 destinazioni verificate)' {
+        $src = Join-Path $radice 't14\src'
+        $dst1 = Join-Path $radice 't14\dst1'
+        $dst2 = Join-Path $radice 't14\dst2'
+        [void][System.IO.Directory]::CreateDirectory((Join-Path $src 'foto'))
+        $b = New-Object byte[] 131072
+        (New-Object System.Random 81).NextBytes($b)
+        [System.IO.File]::WriteAllBytes((Join-Path $src 'foto\img.jpg'), $b)
+        [System.IO.File]::WriteAllText((Join-Path $src 'note.txt'), 'multi-dest ok', [System.Text.Encoding]::UTF8)
+
+        $job = New-Object TrasferisciOvunque.TransferJob
+        $job.SourcePath = $src; $job.DestPath = $dst1
+        $job.ExtraDestPaths.Add($dst2)
+        $job.OpMode = 'COPY'; $job.VerifyHash = $true; $job.SaveChecksums = $true
+
+        $plan = [TrasferisciOvunque.NativeStorage]::AnalyzePlan($src, $dst1, [string[]]@($dst2), $null, $null, $null)
+        $res = (New-Object TrasferisciOvunque.TransferEngine).ExecuteJob($job, $plan, "$radice\t14\resoconto.txt", "$radice\t14\danni.txt", $null)
+
+        Assert-Vero ($res.Esito -eq 'OK') "Esito atteso OK, ottenuto $($res.Esito) ($($res.Testo))"
+        Assert-StessiByte (Join-Path $src 'foto\img.jpg') (Join-Path $dst1 'foto\img.jpg')
+        Assert-StessiByte (Join-Path $src 'foto\img.jpg') (Join-Path $dst2 'foto\img.jpg')
+        Assert-StessiByte (Join-Path $src 'note.txt') (Join-Path $dst1 'note.txt')
+        Assert-StessiByte (Join-Path $src 'note.txt') (Join-Path $dst2 'note.txt')
+        Assert-Vero (-not [string]::IsNullOrEmpty($res.ChecksumManifestPath) -and (Test-Path -LiteralPath $res.ChecksumManifestPath)) 'Elenco checksum non creato'
+    }
+
+    # 15. Verifica elenco checksum (.xxh64): integro, 1 byte alterato e file mancante
+    Invoke-Prova '15. Verifica elenco checksum rileva file integro, modificato e mancante' {
+        $dir = Join-Path $radice 't15\archivio'
+        [void][System.IO.Directory]::CreateDirectory($dir)
+        [System.IO.File]::WriteAllText((Join-Path $dir 'a.txt'), 'alpha', [System.Text.Encoding]::UTF8)
+        [System.IO.File]::WriteAllText((Join-Path $dir 'b.txt'), 'beta-originale', [System.Text.Encoding]::UTF8)
+        [System.IO.File]::WriteAllText((Join-Path $dir 'c.txt'), 'gamma', [System.Text.Encoding]::UTF8)
+
+        $mf = Join-Path $dir 'archivio.xxh64'
+        $gen = [TrasferisciOvunque.ChecksumManifest]::GenerateForFolder($dir, [TrasferisciOvunque.HashKind]::Xxh64, $mf, $null, $null, $null)
+        Assert-Vero ($gen.Count -eq 3) "Attesi 3 record generati, ottenuti $($gen.Count)"
+
+        $okAll = [TrasferisciOvunque.ChecksumManifest]::VerifyManifest($mf, $dir, $null, $null, $null)
+        Assert-Vero ((@($okAll | Where-Object { $_.Status -eq 'OK' })).Count -eq 3) 'Tutti e 3 dovevano essere OK'
+
+        # Altera b.txt e cancella c.txt
+        [System.IO.File]::WriteAllText((Join-Path $dir 'b.txt'), 'beta-ALTERATO!', [System.Text.Encoding]::UTF8)
+        Remove-Item -LiteralPath (Join-Path $dir 'c.txt') -Force
+
+        $after = [TrasferisciOvunque.ChecksumManifest]::VerifyManifest($mf, $dir, $null, $null, $null)
+        Assert-Vero ((@($after | Where-Object { $_.Status -eq 'OK' })).Count -eq 1) 'Atteso 1 OK'
+        Assert-Vero ((@($after | Where-Object { $_.Status -eq 'MODIFICATO' })).Count -eq 1) 'Atteso 1 MODIFICATO'
+        Assert-Vero ((@($after | Where-Object { $_.Status -eq 'MANCANTE' })).Count -eq 1) 'Atteso 1 MANCANTE'
+    }
+
+    # 16. Modalita' Disco danneggiato (solo COPIA, salta illeggibili, ricorda su 2a passata)
+    Invoke-Prova '16. Modalita Disco danneggiato (rifiuta MOVE, salta errore 23, elenco recupero)' {
+        $t16 = Join-Path $radice 't16'
+        $src = Join-Path $t16 'src'; $dst = Join-Path $t16 'dst'; $logs = Join-Path $t16 'logs'
         [void][System.IO.Directory]::CreateDirectory($src)
         [void][System.IO.Directory]::CreateDirectory($dst)
         [void][System.IO.Directory]::CreateDirectory($logs)
+        $reg = Join-Path $t16 'danneggiati.txt'
 
-        $script:TestRegistroDanni = Join-Path $t9 'danneggiati_test.txt'
-        function script:Get-RegistroDanni { $script:TestRegistroDanni }
-
-        $bSano = New-Object byte[] 614400
-        $bRotto = New-Object byte[] 614400
-        (New-Object System.Random 33).NextBytes($bSano)
-        (New-Object System.Random 44).NextBytes($bRotto)
+        $bSano = New-Object byte[] 614400; $bRotto = New-Object byte[] 614400
+        (New-Object System.Random 91).NextBytes($bSano)
+        (New-Object System.Random 92).NextBytes($bRotto)
         [System.IO.File]::WriteAllBytes((Join-Path $src 'sano.bin'), $bSano)
         [System.IO.File]::WriteAllBytes((Join-Path $src 'rotto.bin'), $bRotto)
 
-        # Verifica prima che MOVE + DAMAGED venga rifiutato
-        $syncMove = New-SyncProva
-        $jobMove = New-Lavoro -Kind 'Folder' -SourcePath $src -DestPath $dst -OpMode 'MOVE' -SpeedMode 'DAMAGED'
-        $pianoMove = [Trasf.Motore]::Analizza($src, $dst, $null, $null, $null, $syncMove.Prog)
-        $resMove = Invoke-Trasferimento -Job $jobMove -Piano $pianoMove -Sync $syncMove -LogFile "$logs\robo_move.log" -ReportFile "$logs\resoconto_move.txt"
-        Assert-Vero ($resMove.Esito -eq 'ERRORE') "MOVE + DAMAGED doveva restituire ERRORE, ottenuto $($resMove.Esito)"
-        Assert-Vero ($jobMove.Stato -eq 'Errore: solo COPIA') "Stato inatteso per MOVE + DAMAGED: $($jobMove.Stato)"
+        # Rifiuta MOVE + DAMAGED
+        $jMove = New-Object TrasferisciOvunque.TransferJob
+        $jMove.SourcePath = $src; $jMove.DestPath = $dst; $jMove.OpMode = 'MOVE'; $jMove.SpeedMode = 'DAMAGED'
+        $pMove = [TrasferisciOvunque.NativeStorage]::AnalyzePlan($src, $dst, $null, $null, $null, $null)
+        $rMove = (New-Object TrasferisciOvunque.TransferEngine).ExecuteJob($jMove, $pMove, "$logs\resoconto_m.txt", $reg, $null)
+        Assert-Vero ($rMove.Esito -eq 'ERRORE' -and $rMove.Stato -eq 'Errore: solo COPIA') 'MOVE + DAMAGED doveva essere bloccato'
 
-        # Poi esegue COPIA + DAMAGED con guasto simulato su rotto.bin (errore 23 = settore rovinato)
+        # COPIA + DAMAGED con errore 23 simulato
         $g = New-Object 'System.Collections.Generic.Dictionary[string,int]'
         $g['rotto.bin'] = 23
-        [Trasf.Fragile]::Guasti = $g
+        [TrasferisciOvunque.FragileEngine]::Guasti = $g
         try {
-            $sync = New-SyncProva
-            $job = New-Lavoro -Kind 'Folder' -SourcePath $src -DestPath $dst -OpMode 'COPY' -SpeedMode 'DAMAGED'
-            $piano = [Trasf.Motore]::Analizza($src, $dst, $null, $null, $null, $sync.Prog)
-            $res = Invoke-Trasferimento -Job $job -Piano $piano -Sync $sync -LogFile "$logs\robo.log" -ReportFile "$logs\resoconto_test.txt"
+            $jCopy = New-Object TrasferisciOvunque.TransferJob
+            $jCopy.SourcePath = $src; $jCopy.DestPath = $dst; $jCopy.OpMode = 'COPY'; $jCopy.SpeedMode = 'DAMAGED'
+            $pCopy = [TrasferisciOvunque.NativeStorage]::AnalyzePlan($src, $dst, $null, $null, $null, $null)
+            $rCopy = (New-Object TrasferisciOvunque.TransferEngine).ExecuteJob($jCopy, $pCopy, "$logs\resoconto_test.txt", $reg, $null)
         }
         finally {
-            [Trasf.Fragile]::Guasti = $null
+            [TrasferisciOvunque.FragileEngine]::Guasti = $null
         }
 
-        Assert-Vero ($res.Esito -eq 'AVVISI') "Esito atteso AVVISI, ottenuto $($res.Esito) ($($res.Testo))"
+        Assert-Vero ($rCopy.Esito -eq 'AVVISI') "Atteso AVVISI, ottenuto $($rCopy.Esito)"
         Assert-StessiByte (Join-Path $src 'sano.bin') (Join-Path $dst 'sano.bin')
         Assert-Vero (-not (Test-Path -LiteralPath (Join-Path $dst 'rotto.bin'))) 'rotto.bin non doveva restare in dst'
-        $avanzi = @(Get-ChildItem -LiteralPath $dst -Filter '~trasf_*.~incompleto' -Force -ErrorAction SilentlyContinue)
-        Assert-Vero ($avanzi.Count -eq 0) "Trovati file temporanei incompleti in dst: $($avanzi.Count)"
-        Assert-Vero (Test-Path -LiteralPath $script:TestRegistroDanni -PathType Leaf) 'Manca il registro danni temporaneo'
-        $regTxt = [System.IO.File]::ReadAllText($script:TestRegistroDanni, [System.Text.Encoding]::UTF8)
-        Assert-Vero ($regTxt -match 'ROTTO\t' -and $regTxt -match 'rotto\.bin') 'Registro danni non contiene ROTTO e rotto.bin'
-        $recFile = Join-Path $logs 'file_da_recuperare_test.txt'
-        Assert-Vero (Test-Path -LiteralPath $recFile -PathType Leaf) "Manca l'elenco dei file da recuperare: $recFile"
-        $recTxt = [System.IO.File]::ReadAllText($recFile, [System.Text.Encoding]::UTF8)
-        Assert-Vero ($recTxt -match 'rotto\.bin') 'Elenco da recuperare non contiene rotto.bin'
+        Assert-Vero (Test-Path -LiteralPath (Join-Path $logs 'file_da_recuperare_test.txt')) 'Manca file_da_recuperare_test.txt'
+        $gia = [TrasferisciOvunque.FragileEngine]::CountAlreadyMarked($pCopy, $reg)
+        Assert-Vero ($gia -eq 1) "Atteso 1 file gia' segnato in danneggiati.txt, trovati $gia"
     }
 
-    # 10. Coda su disco (Save-QueueState / Load-QueueState)
-    Invoke-Prova '10. Salvataggio e ripristino coda su disco (forza COPY su DAMAGED)' {
-        $qPath = Join-Path $radice 'queue_test.json'
-        $j1 = New-Lavoro -Kind 'Folder' -SourcePath "$radice\q_src1" -DestPath "$radice\q_dst1" -OpMode 'COPY' -SpeedMode 'NORMAL'
-        $j2 = New-Lavoro -Kind 'Folder' -SourcePath "$radice\q_src2" -DestPath "$radice\q_dst2" -OpMode 'MOVE' -SpeedMode 'DAMAGED'
+    # 17. Persistenza queue.json e config.json (retrocompatibile con v1 + forza COPY su DAMAGED)
+    Invoke-Prova '17. Salvataggio/ripristino queue.json e config.json (retrocompatibilita v1)' {
+        $qPath = Join-Path $radice 'queue_v2.json'
+        $j1 = New-Object TrasferisciOvunque.TransferJob
+        $j1.SourcePath = "$radice\q_s1"; $j1.DestPath = "$radice\q_d1"; $j1.ExtraDestPaths.Add("$radice\q_d1b")
+        $j1.OpMode = 'COPY'; $j1.HashMode = [TrasferisciOvunque.HashKind]::Sha256
+        $j2 = New-Object TrasferisciOvunque.TransferJob
+        $j2.SourcePath = "$radice\q_s2"; $j2.DestPath = "$radice\q_d2"; $j2.OpMode = 'MOVE'; $j2.SpeedMode = 'DAMAGED'
 
-        Save-QueueState -QueueItems @($j1, $j2) -QueuePath $qPath
-        Assert-Vero (Test-Path -LiteralPath $qPath -PathType Leaf) 'queue_test.json non creato'
-        $caricati = @(Load-QueueState -QueuePath $qPath)
-        Assert-Vero ($caricati.Count -eq 2) "Attesi 2 elementi, caricati $($caricati.Count)"
-        Assert-Vero ($caricati[0].OpMode -eq 'COPY') 'Primo elemento deve essere COPY'
-        Assert-Vero ($caricati[1].SpeedMode -eq 'DAMAGED') 'Secondo elemento deve mantenere SpeedMode=DAMAGED'
-        Assert-Vero ($caricati[1].OpMode -eq 'COPY') 'Secondo elemento con DAMAGED doveva essere forzato a COPY'
+        [TrasferisciOvunque.StatePersistence]::SaveQueue($qPath, [TrasferisciOvunque.TransferJob[]]@($j1, $j2))
+        $loaded = [TrasferisciOvunque.StatePersistence]::LoadQueue($qPath)
+        Assert-Vero ($loaded.Count -eq 2) "Attesi 2 lavori caricati, ottenuti $($loaded.Count)"
+        Assert-Vero ($loaded[0].ExtraDestPaths.Count -eq 1) 'ExtraDestPaths non preservata'
+        Assert-Vero ($loaded[0].HashMode -eq [TrasferisciOvunque.HashKind]::Sha256) 'HashMode SHA-256 non preservato'
+        Assert-Vero ($loaded[1].SpeedMode -eq 'DAMAGED' -and $loaded[1].OpMode -eq 'COPY') 'DAMAGED doveva essere forzato a COPY'
+
+        # Config roundtrip
+        $cPath = Join-Path $radice 'config_v2.json'
+        $cfg = [TrasferisciOvunque.AppConfig]::CreateDefault()
+        $cfg.DefaultHashMode = 'SHA-256'; $cfg.SaveChecksums = $true
+        [TrasferisciOvunque.StatePersistence]::SaveConfig($cPath, $cfg)
+        $cfg2 = [TrasferisciOvunque.StatePersistence]::LoadConfig($cPath)
+        Assert-Vero ($cfg2.DefaultHashMode -eq 'SHA-256' -and $cfg2.SaveChecksums) 'Config v2 non ricaricata correttamente'
     }
 
-    # 11. Ripresa dopo copia interrotta (riconoscimento parziali Finestre)
-    Invoke-Prova '11. Ripresa dopo copia interrotta (parziali nostri rifatti, altri diversi intatti)' {
-        $t11 = Join-Path $radice 't11'
-        $src = Join-Path $t11 'src'
-        $dst = Join-Path $t11 'dst'
+    # 18. Copia file singoli (Kind=Files) con SOSTITUISCI + rilevamento scontri multi-destinazione
+    Invoke-Prova '18. File singoli (SOSTITUISCI) e rilevamento scontri coda (FindQueueCollisions)' {
+        $t18 = Join-Path $radice 't18'
+        $src = Join-Path $t18 'src'; $dst = Join-Path $t18 'dst'
         [void][System.IO.Directory]::CreateDirectory($src)
         [void][System.IO.Directory]::CreateDirectory($dst)
-
-        $bGrande = New-Object byte[] 16384
-        (New-Object System.Random 55).NextBytes($bGrande)
-        [System.IO.File]::WriteAllBytes((Join-Path $src 'grande.bin'), $bGrande)
-        [System.IO.File]::WriteAllText((Join-Path $src 'altro.txt'), 'altro-origine', [System.Text.Encoding]::UTF8)
-
-        $oraUtc = [datetime]::UtcNow
-        $t0 = $oraUtc.AddSeconds(-30).Ticks
-        $t1 = $oraUtc.AddSeconds(-5).Ticks
-        $finestre = [string[]]@("$t0|$t1")
-
-        $dstGrande = Join-Path $dst 'grande.bin'
-        $bTronco = New-Object byte[] 4096
-        [System.Array]::Copy($bGrande, 0, $bTronco, 0, 4096)
-        [System.IO.File]::WriteAllBytes($dstGrande, $bTronco)
-        $dtFin = New-Object System.DateTime(($t0 + 10 * [TimeSpan]::TicksPerSecond), [System.DateTimeKind]::Utc)
-        [System.IO.File]::SetCreationTimeUtc($dstGrande, $dtFin)
-        [System.IO.File]::SetLastWriteTimeUtc($dstGrande, $dtFin)
-
-        $dstAltro = Join-Path $dst 'altro.txt'
-        [System.IO.File]::WriteAllText($dstAltro, 'altro-destinazione-vecchio', [System.Text.Encoding]::UTF8)
-        $dtVecchio = $oraUtc.AddHours(-1)
-        [System.IO.File]::SetCreationTimeUtc($dstAltro, $dtVecchio)
-        [System.IO.File]::SetLastWriteTimeUtc($dstAltro, $dtVecchio)
-
-        $sync = New-SyncProva
-        $job = New-Lavoro -Kind 'Folder' -SourcePath $src -DestPath $dst -OpMode 'COPY' -SpeedMode 'NORMAL'
-        $job.Conflitti = 'LASCIA'
-        $job.Finestre = $finestre
-        $piano = [Trasf.Motore]::Analizza($src, $dst, $null, $finestre, $null, $sync.Prog)
-
-        $vGrande = $piano.Voci | Where-Object { $_.Rel -eq 'grande.bin' } | Select-Object -First 1
-        $vAltro = $piano.Voci | Where-Object { $_.Rel -eq 'altro.txt' } | Select-Object -First 1
-        Assert-Vero ($null -ne $vGrande -and $vGrande.Stato -eq [Trasf.Stato]::Nuovo -and $vGrande.Parziale) 'grande.bin doveva risultare Nuovo + Parziale'
-        Assert-Vero ($null -ne $vAltro -and $vAltro.Stato -eq [Trasf.Stato]::Diverso -and (-not $vAltro.Parziale)) 'altro.txt doveva risultare Diverso non parziale'
-
-        $res = Invoke-Trasferimento -Job $job -Piano $piano -Sync $sync -LogFile "$t11\robo.log" -ReportFile "$t11\resoconto.txt"
-        Assert-Vero ($res.Esito -eq 'AVVISI') "Esito atteso AVVISI, ottenuto $($res.Esito) ($($res.Testo))"
-        Assert-StessiByte (Join-Path $src 'grande.bin') $dstGrande
-        $txtAltro = [System.IO.File]::ReadAllText($dstAltro, [System.Text.Encoding]::UTF8)
-        Assert-Vero ($txtAltro -eq 'altro-destinazione-vecchio') "altro.txt non doveva essere sostituito: $txtAltro"
-    }
-
-    # 12. Copia file singoli (Kind = Files) con SOSTITUISCI
-    Invoke-Prova '12. Copia file singoli (Kind=Files) con SOSTITUISCI' {
-        $t12 = Join-Path $radice 't12'
-        $src = Join-Path $t12 'src'
-        $dst = Join-Path $t12 'dst'
-        [void][System.IO.Directory]::CreateDirectory($src)
-        [void][System.IO.Directory]::CreateDirectory($dst)
-        [System.IO.File]::WriteAllText((Join-Path $src 'uno.txt'), 'uno-contenuto', [System.Text.Encoding]::UTF8)
+        [System.IO.File]::WriteAllText((Join-Path $src 'uno.txt'), 'uno-ok', [System.Text.Encoding]::UTF8)
         [System.IO.File]::WriteAllText((Join-Path $src 'due.txt'), 'due-nuovo', [System.Text.Encoding]::UTF8)
         [System.IO.File]::WriteAllText((Join-Path $src 'escluso.txt'), 'non-copiare', [System.Text.Encoding]::UTF8)
+        [System.IO.File]::WriteAllText((Join-Path $dst 'due.txt'), 'due-vecchio', [System.Text.Encoding]::UTF8)
 
-        $dstDue = Join-Path $dst 'due.txt'
-        [System.IO.File]::WriteAllText($dstDue, 'due-vecchio', [System.Text.Encoding]::UTF8)
-        [System.IO.File]::SetLastWriteTimeUtc($dstDue, [datetime]::UtcNow.AddHours(-1))
+        $job = New-Object TrasferisciOvunque.TransferJob
+        $job.Kind = 'Files'; $job.SourcePath = $src; $job.DestPath = $dst; $job.Conflitti = 'SOSTITUISCI'
+        $job.FileNames.Add('uno.txt'); $job.FileNames.Add('due.txt')
+        $plan = [TrasferisciOvunque.NativeStorage]::AnalyzePlan($src, $dst, $null, [string[]]@('uno.txt', 'due.txt'), $null, $null)
+        $res = (New-Object TrasferisciOvunque.TransferEngine).ExecuteJob($job, $plan, "$t18\resoconto.txt", "$t18\danni.txt", $null)
 
-        $nomi = [string[]]@('uno.txt', 'due.txt')
-        $sync = New-SyncProva
-        $job = New-Lavoro -Kind 'Files' -SourcePath $src -FileNames $nomi -DestPath $dst -OpMode 'COPY' -SpeedMode 'NORMAL'
-        $job.Conflitti = 'SOSTITUISCI'
-        $piano = [Trasf.Motore]::Analizza($src, $dst, $nomi, $null, $null, $sync.Prog)
-        $res = Invoke-Trasferimento -Job $job -Piano $piano -Sync $sync -LogFile "$t12\robo.log" -ReportFile "$t12\resoconto.txt"
-
-        Assert-Vero ($res.Esito -eq 'OK') "Esito atteso OK, ottenuto $($res.Esito) ($($res.Testo))"
+        Assert-Vero ($res.Esito -eq 'OK') "Esito atteso OK, ottenuto $($res.Esito)"
         Assert-StessiByte (Join-Path $src 'uno.txt') (Join-Path $dst 'uno.txt')
-        Assert-StessiByte (Join-Path $src 'due.txt') $dstDue
+        Assert-StessiByte (Join-Path $src 'due.txt') (Join-Path $dst 'due.txt')
         Assert-Vero (-not (Test-Path -LiteralPath (Join-Path $dst 'escluso.txt'))) 'escluso.txt non doveva essere copiato'
+
+        # Scontri coda: 2 piani con stessa destinazione
+        $p1 = [TrasferisciOvunque.NativeStorage]::AnalyzePlan($src, $dst, $null, [string[]]@('uno.txt'), $null, $null)
+        $p2 = [TrasferisciOvunque.NativeStorage]::AnalyzePlan($src, $dst, $null, [string[]]@('uno.txt'), $null, $null)
+        $coll = [TrasferisciOvunque.NativeStorage]::FindQueueCollisions([TrasferisciOvunque.TransferPlan[]]@($p1, $p2))
+        Assert-Vero ($coll.Length -ge 1) 'FindQueueCollisions doveva segnalare lo scontro'
     }
 }
 finally {
-    try { [Trasf.Fragile]::Guasti = $null } catch {}
+    try { [TrasferisciOvunque.FragileEngine]::Guasti = $null } catch {}
+    try { [TrasferisciOvunque.TransferEngine]::TestCorruptPartBeforeVerify = $null } catch {}
     Remove-Item -LiteralPath $radice -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 Write-Host ''
-Write-Host "Prove completate: $($script:Passate) superate, $($script:Fallite) fallite."
+Write-Host "Prove v2 completate: $($script:Passate) superate, $($script:Fallite) fallite."
 if ($script:Fallite -gt 0) { exit 1 }
 exit 0

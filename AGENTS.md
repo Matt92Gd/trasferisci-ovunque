@@ -1,6 +1,6 @@
 # Trasferisci Ovunque — Istruzioni per il progetto
 
-Programma Windows in PowerShell 5.1 e WPF, con motore di analisi e copia in C# 5. Sposta file reali: la sicurezza viene prima di tutto.
+Programma Windows **v2** in C# 5 e WPF compilato in un unico `TrasferisciOvunque.exe` tramite `csc.exe` (.NET Framework 4.8 integrato in Windows, zero dipendenze). Sposta file reali: la sicurezza viene prima di tutto.
 
 ## Prima di iniziare
 - Spiega sempre modifiche e risultati in italiano chiaro e semplice.
@@ -8,27 +8,32 @@ Programma Windows in PowerShell 5.1 e WPF, con motore di analisi e copia in C# 5
 - Riusa ciò che esiste già prima di aggiungere pannelli, file o dipendenze.
 
 ## File principali
-- `Trasferisci Ovunque.bat`: avvia l'app su Windows.
-- `trasferisci_ovunque.ps1`: interfaccia grafica WPF, coda, riepilogo e browser cartelle.
-- `motore.ps1`: motore C# 5 e funzioni PowerShell per analisi spazio, `robocopy`, verifica byte e modalità *Disco danneggiato*.
-- `prove.ps1`: prove automatiche isolate in `%TEMP%`.
-- `config.json`, `queue.json`, `danneggiati.txt` e `logs\` sono file locali generati a runtime e restano esclusi da Git (`.gitignore`).
+- `src/`: codice C# 5 e XAML (`HashEngine.cs`, `Models.cs`, `NativeStorage.cs`, `TransferEngine.cs`, `FragileEngine.cs`, `MainWindow.xaml`, `MainWindowController.cs`, `Dialogs.cs`, `IconGenerator.cs`, `Program.cs`, `app.manifest`).
+- `compila.ps1`: genera l'icona e compila `TrasferisciOvunque.exe` con `/warn:4`.
+- `prove.ps1`: compila in `%TEMP%` ed esegue 18 prove automatiche isolate.
+- `Trasferisci Ovunque.bat`: avvia `TrasferisciOvunque.exe` (o lo compila se assente).
+- `config.json`, `queue.json`, `danneggiati.txt`, `logs\` e `TrasferisciOvunque.exe` sono locali ed esclusi da Git (`.gitignore`).
 
 ## Regole tecniche
 - Tutti i file `.ps1` vanno salvati in **UTF-8 con BOM e fine riga Windows (`CRLF`)**.
-- Il codice deve funzionare su **Windows PowerShell 5.1** e con il compilatore **C# 5** usato da `Add-Type` (niente sintassi più recente).
-- `robocopy` confronta anche i nomi corti 8.3 (es. `*.htm` può includere `.html`): per questo le esclusioni passano al motore i nomi esatti trovati durante l'analisi.
+- Il codice in `src/*.cs` deve compilare senza errori né warning (`/warn:4`) con il compilatore **C# 5** di `.NET Framework 4.8` (`csc.exe`).
+- Mantieni sempre la compatibilità in lettura con `config.json`, `queue.json` e `danneggiati.txt`.
 
 ## Vincoli di sicurezza da non rompere
-- Mai opzioni che eliminano file nella destinazione, come `/MIR` o `/PURGE`.
-- **COPIA** resta la scelta predefinita.
-- **SPOSTA** rimuove gli originali solo dopo aver riletto e confrontato byte per byte ogni file copiato; con un solo errore non elimina nulla.
-- La modalità **Disco danneggiato** resta solo in COPIA, legge un file alla volta senza insistere sui file illeggibili.
-- Un file copiato a metà non deve mai assumere il nome definitivo.
+- **COPIA** resta la scelta predefinita; mai cancellare file preesistenti nella destinazione senza scelta esplicita nel riepilogo.
+- **Scrittura atomica:** un file copiato a metà resta in `.trasf.part` e riceve il nome definitivo solo dopo copia (e verifica hash, quando attiva) riuscite.
+- **SPOSTA** attiva sempre la verifica hash su disco per ogni file e rimuove gli originali solo con 0 errori su tutto il lavoro.
+- La modalità **Disco danneggiato** resta solo in COPIA, legge un file alla volta senza insistere sui settori illeggibili e registra i file guasti in `danneggiati.txt`.
+- Le notifiche `ntfy` contengono **solo conteggi numerici**, mai nomi di file o percorsi.
 
-## Prove automatiche
-- Esegui sempre le prove solo su cartelle finte temporanee in `%TEMP%`, mai su dati reali:
-  ```powershell
-  powershell -NoProfile -ExecutionPolicy Bypass -File prove.ps1
-  ```
-- Su GitHub Actions il workflow `.github/workflows/controlli.yml` esegue automaticamente `prove.ps1` su Windows a ogni `push` e `pull_request`.
+## Build e prove automatiche
+Esegui sempre le prove solo su cartelle finte temporanee in `%TEMP%`, mai su dati reali:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\prove.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\compila.ps1
+```
+
+Su GitHub Actions:
+- `.github/workflows/controlli.yml` esegue `prove.ps1` su Windows a ogni `push` e `pull_request`.
+- `.github/workflows/release.yml` compila, testa e pubblica la Release con `TrasferisciOvunque.exe` e SHA-256 solo su tag `v*`.

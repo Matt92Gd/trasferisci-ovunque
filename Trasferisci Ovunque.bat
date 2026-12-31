@@ -1,2 +1,9 @@
 @echo off
-start "" powershell.exe -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File "%~dp0trasferisci_ovunque.ps1"
+if exist "%~dp0TrasferisciOvunque.exe" (
+    start "" "%~dp0TrasferisciOvunque.exe" %*
+    exit /b 0
+)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0compila.ps1"
+if exist "%~dp0TrasferisciOvunque.exe" (
+    start "" "%~dp0TrasferisciOvunque.exe" %*
+)

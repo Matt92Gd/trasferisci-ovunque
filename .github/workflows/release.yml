@@ -1,0 +1,41 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Esegui prove automatiche v2
+        run: |
+          $ErrorActionPreference = "Stop"
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\prove.ps1
+          if ($LASTEXITCODE -ne 0) { throw "prove fallite (codice $LASTEXITCODE)" }
+
+      - name: Compila TrasferisciOvunque.exe e calcola SHA-256
+        run: |
+          $ErrorActionPreference = "Stop"
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\compila.ps1
+          if ($LASTEXITCODE -ne 0) { throw "compilazione fallita" }
+          $hash = (Get-FileHash -LiteralPath .\TrasferisciOvunque.exe -Algorithm SHA256).Hash
+          Set-Content -LiteralPath .\TrasferisciOvunque.exe.sha256 -Value "$hash  TrasferisciOvunque.exe" -Encoding ASCII
+
+      - name: Pubblica GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            TrasferisciOvunque.exe
+            TrasferisciOvunque.exe.sha256

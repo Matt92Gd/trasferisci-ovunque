@@ -1,27 +1,31 @@
+<p align="center">
+  <img src="docs/icona.png" width="96" height="96" alt="Icona Trasferisci Ovunque">
+</p>
+
 <h1 align="center">Trasferisci Ovunque</h1>
 
 <p align="center">
-  <strong>Copia e sposta file o cartelle su Windows tra dischi, USB e rete</strong><br>
-  Nessun percorso fisso, riepilogo chiaro prima di iniziare, controllo completo su <strong>SPOSTA</strong> e modalità dedicata per salvare dati da dischi danneggiati.
+  <strong>Copia, sposta e verifica file o cartelle su Windows tra dischi, USB e rete</strong><br>
+  Un solo eseguibile leggero con hash al volo (<code>XXH64</code> / <code>SHA-256</code>), ripresa a metà file, copia multi-destinazione e modalità dedicata per salvare dati da dischi danneggiati.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0ea5e9?style=flat-square" alt="Windows 10/11">
-  <img src="https://img.shields.io/badge/PowerShell-5.1%20%2B%20WPF-2563eb?style=flat-square" alt="PowerShell 5.1 e WPF">
-  <img src="https://img.shields.io/badge/Dipendenze-Zero-10b981?style=flat-square" alt="Zero dipendenze esterne">
-  <img src="https://img.shields.io/badge/Prove%20offline-12%20superate-22c55e?style=flat-square" alt="12 prove offline superate">
+  <img src="https://img.shields.io/badge/Versione-2.0.0-38bdf8?style=flat-square" alt="Versione 2.0.0">
+  <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0ea5e9?style=flat-square" alt="Windows 10 e 11">
+  <img src="https://img.shields.io/badge/C%23%20%2B%20WPF-.exe%20senza%20dipendenze-2563eb?style=flat-square" alt="C# e WPF eseguibile senza dipendenze">
+  <img src="https://img.shields.io/badge/Prove%20offline-18%20superate-22c55e?style=flat-square" alt="18 prove offline superate">
 </p>
 
 <p align="center">
-  <a href="#-come-si-usa"><strong>Come si usa</strong></a>
+  <a href="https://github.com/Matt92Gd/trasferisci-ovunque/releases/latest"><strong>Scarica</strong></a>
   &nbsp;·&nbsp;
   <a href="#-anteprima">Anteprima</a>
   &nbsp;·&nbsp;
   <a href="#-funzioni-principali">Funzioni</a>
   &nbsp;·&nbsp;
-  <a href="#-dati-e-privacy">Dati e privacy</a>
+  <a href="#-installazione-rapida">Installazione</a>
   &nbsp;·&nbsp;
-  <a href="#-sviluppo-e-prove">Sviluppo e prove</a>
+  <a href="#-dati-e-privacy">Dati e privacy</a>
 </p>
 
 ---
@@ -29,88 +33,111 @@
 ## 📸 Anteprima
 
 <p align="center">
-  <img src="docs/screenshot-finestra.png" width="100%" alt="Finestra principale di Trasferisci Ovunque con dischi collegati, opzioni, coda e barre di avanzamento">
+  <img src="docs/screenshot-finestra.png" width="100%" alt="Dashboard Trasferimenti di Trasferisci Ovunque v2 con grafico velocità, coda e dettaglio file per file con checksum">
 </p>
 <p align="center">
-  <sub><b>Finestra principale</b> — Dischi collegati in alto, trascinamento origini, preferiti rapidi, coda trasferimenti e scelta azione/velocità.</sub>
+  <sub><b>Dashboard Trasferimenti</b> — Coda con filtri rapidi, grafico velocità in tempo reale, spazio residuo dopo la copia e micro-barre con checksum per ogni file.</sub>
 </p>
 
-<p align="center">
-  <img src="docs/screenshot-riepilogo.png" width="80%" alt="Finestra Riepilogo prima di partire con controllo spazio libero e gestione file diversi">
-</p>
-<p align="center">
-  <sub><b>Riepilogo prima di partire</b> — Controlla spazio necessario, esclusioni e file già presenti ma diversi prima di toccare un solo byte.</sub>
-</p>
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshot-nuovo.png" width="100%" alt="Scheda Nuovo lavoro con card dei dischi, multi-destinazione, preferiti e profili di velocità">
+      <br><sub><b>Nuovo lavoro</b> — Card dischi, copia su più destinazioni, preferiti e profili rapidi.</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshot-riepilogo.png" width="100%" alt="Finestra Riepilogo prima di partire con spazio libero per volume e scelta sui file diversi">
+      <br><sub><b>Riepilogo prima di partire</b> — Controlla spazio reale a cluster e conflitti prima di toccare un byte.</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
-## 📥 Come si usa
+## 📥 Installazione rapida
 
-1. Scarica o clona la cartella e fai doppio clic su **`Trasferisci Ovunque.bat`**.
-2. Trascina nella finestra i file o le cartelle da trasferire (oppure usa **Cartella** / **File**).
-3. Scegli la destinazione: fai clic su un disco in alto, un preferito, oppure **Scegli cartella** (supporta dischi interni, USB, dischi di rete e percorsi `\\server\cartella`).
-4. Premi **Avvia subito** (o aggiungi più lavori con **Aggiungi alla coda** → **AVVIA CODA**): compare sempre il riepilogo con numero di file, peso e spazio libero.
+1. Scarica **`TrasferisciOvunque.exe`** dall'ultima [Release](https://github.com/Matt92Gd/trasferisci-ovunque/releases/latest) (oppure compila da sorgente con `compila.ps1`).
+2. Mettilo in una cartella a tua scelta e avvialo con doppio clic (nessuna installazione richiesta).
+3. Trascina file o cartelle direttamente nella finestra, scegli una o più destinazioni (dischi interni, USB, rete `\\server\cartella`) e premi **Avvia subito**.
+4. Facoltativo: in *Opzioni avanzate* puoi aggiungerlo al menu tasto destro **Invia a → Trasferisci Ovunque** di Esplora File senza toccare il registro di sistema.
 
 > [!NOTE]
-> - **Requisiti:** solo Windows 10 o Windows 11 (usa Windows PowerShell 5.1, WPF e `robocopy` già integrati nel sistema: non serve installare nulla).
-> - **Nessuna sorpresa:** finché non premi **Parti** dentro al riepilogo, non viene copiato né cancellato alcun file. Puoi anche usare **Simula (a vuoto)** per controllare cosa accadrebbe senza toccare i dischi.
+> - **Requisiti:** Windows 10 o Windows 11 64 bit (.NET Framework 4.8 è già integrato nel sistema; non serve installare nulla).
+> - **Avviso SmartScreen:** l'eseguibile non ha una firma commerciale a pagamento, quindi al primo avvio Windows può mostrare *«PC protetto da Windows»*. Clicca **Ulteriori informazioni → Esegui comunque** (oppure compila tu stesso il file dal codice sorgente con `compila.ps1`).
+> - **Nessuna sorpresa:** finché non premi **Parti** nel riepilogo, non viene copiato né eliminato alcun file. Puoi anche usare **Simula** per provare a vuoto.
 
 ---
 
 ## ✨ Funzioni principali
 
-### 🛡️ Garanzie di sicurezza
-- **COPIA è la scelta predefinita:** gli originali restano sempre intatti al loro posto.
-- **SPOSTA con verifica byte per byte:** prima copia tutto, poi rilegge e confronta ogni singolo file e toglie gli originali **solo** se tutto coincide al 100%; con un solo errore non elimina nulla (gli originali rimossi con SPOSTA non passano dal Cestino).
-- **Nessuna cancellazione nella destinazione:** non usa opzioni distruttive (`/MIR`, `/PURGE`, `/MOV`); toglie solo i propri avanzi interrotti a metà e non sovrascrive i file diversi senza il tuo ok nel riepilogo.
-- **Spazio insufficiente bloccato:** se nella destinazione non c'è abbastanza spazio libero, il pulsante di avvio resta bloccato.
+### ⚡ Motore nativo con hash al volo e ripresa a metà file
+- **Impronta calcolata mentre copia (`XXH64` o `SHA-256`):** legge l'origine una sola volta, calcola il checksum in streaming e riverifica la copia su disco prima di confermare il file.
+- **Scrittura atomica (`.trasf.part`):** un file ottiene il nome definitivo **solo** a copia e verifica riuscite; blackout o cavi staccati non lasciano mai file corrotti col nome vero.
+- **Ripresa a metà del singolo file:** se un file grande si interrompe, alla ripartenza il motore controlla i byte già scritti e continua esattamente da dove era rimasto.
+- **Pausa e Riprendi istantanei:** metti in pausa un trasferimento in qualsiasi momento senza perdere la sessione né i file già verificati.
 
-### 🚫 Escludere file o cartelle
-- **Filtro rapido per nomi e pattern:** scrivi nella casella **Escludi** i nomi da saltare separati da `;` (es. `*.tmp; node_modules; Thumbs.db`), usando `*` per qualsiasi testo senza inserire percorsi.
-- **Comportamento sicuro e trasparente:** si applica alle cartelle trasferite (non ai file scelti singolarmente uno a uno); il riepilogo mostra quanti file/cartelle restano fuori e con **SPOSTA** gli elementi esclusi restano nell'origine. La casella riparte vuota a ogni apertura per evitare esclusioni accidentali.
+### 🛡️ Garanzie di sicurezza prima e dopo
+- **COPIA è sempre la scelta predefinita:** gli originali restano intatti al loro posto.
+- **SPOSTA verificato al 100%:** attiva automaticamente la verifica hash su disco per ogni file e rimuove gli originali **solo** se tutta l'operazione riesce senza errori (gli originali rimossi con SPOSTA non passano dal Cestino).
+- **Riepilogo preventivo obbligatorio:** calcola lo spazio reale sui cluster di ogni volume di destinazione, blocca l'avvio se lo spazio non basta o se due lavori scrivono sullo stesso file, e chiede sempre come gestire i file già presenti ma diversi.
 
-### 🛟 Salvare file da un disco danneggiato
-- **Modalità Disco danneggiato (solo COPIA):** legge un file alla volta con C# dedicati invece di `robocopy`, senza insistere sui settori illeggibili.
-- **Tollerante a blocchi e riavvii:** rinuncia al singolo file se il disco non risponde per 30 secondi; se il disco si blocca del tutto si ferma per farti ricollegare l'USB e ripartire da **AVVIA CODA** saltando il file incriminato anche dopo un riavvio del PC.
-- **Elenco per il recupero:** ricorda i file illeggibili in `danneggiati.txt` (puoi forzare un nuovo tentativo con **Riprova** nel riepilogo), non assegna mai il nome definitivo a un file incompleto e salva in **Apri cartella Log** il file `file_da_recuperare_….txt`.
+### 🗂️ Multi-destinazione e verifica archivi
+- **Copia su più dischi in una sola lettura:** aggiungi una seconda destinazione (`+ 2ª destinazione`) per fare il doppio backup di foto o video leggendo l'origine una volta sola.
+- **Elenchi checksum (`.xxh64` / `.sha256`):** salva automaticamente le impronte nella destinazione e usa la scheda **Verifica file** per controllare anche mesi dopo se qualche file è stato alterato o manca.
+- **Esclusioni rapide:** salta file o cartelle per nome o pattern (`*.tmp; node_modules; Thumbs.db`), senza il problema dei nomi corti 8.3 di Windows.
 
-### ⚡ Velocità, coda e comodità
-- **Quattro velocità:** **Delicata** (rallenta per non saturare dischi condivisi o rete), **Normale** (un file alla volta, ideale per video), **Veloce** (8 file in parallelo per foto e piccoli file) e **Disco danneggiato**.
-- **Ripresa automatica:** se interrompi (pulsante, PC spento o cavo staccato), riapri l'app e premi **AVVIA CODA** per riprendere da dove era rimasta.
-- **Opzioni di fine lavoro:** tiene sveglio il PC durante la coda, può emettere un suono, inviare una notifica numerica opzionale via `ntfy` al telefono (senza mai includere nomi di file) e sospendere o spegnere il PC dopo 60 secondi di conto alla rovescia annullabile.
+### 🛟 Modalità Disco danneggiato
+- **Solo COPIA, un file alla volta:** motore dedicato che non insiste sui settori illeggibili e rinuncia al singolo file se il disco non risponde per 30 secondi.
+- **Resistente a blocchi e riavvii:** ricorda i file illeggibili in `danneggiati.txt` (così se stacchi e ricolleghi l'USB o riavvii il PC, riparte saltando subito il file guasto) e crea l'elenco `file_da_recuperare_….txt`.
+
+### 🎛️ Profili di velocità e comodità
+- **Quattro profili:** **Delicata** (non satura NAS o dischi condivisi), **Normale** (1 flusso, ideale per video), **Veloce (4x)** (4 flussi paralleli per SSD e tanti file piccoli) e **Disco danneggiato**.
+- **Fine lavoro automatico:** tiene sveglio il PC durante la coda, riproduce un suono, invia una notifica numerica opzionale via `ntfy` al telefono e può sospendere o spegnere il PC con 60 secondi di conto alla rovescia annullabile.
 
 ---
 
 ## 🔒 Dati e privacy
 
-- **Cartella Log e resoconti:** premendo **Apri cartella Log** trovi `resoconto_….txt` (spiegazione leggibile in italiano di ogni lavoro) e `robocopy_….log` (dettaglio tecnico), salvati in `logs\` nella cartella del programma.
-- **Stato locale escluso da Git:** preferiti (`config.json`), coda (`queue.json`), file illeggibili (`danneggiati.txt`) e `logs\` restano solo in locale sul PC. Se copi la stessa cartella di Trasferisci Ovunque mentre il programma è aperto, coda e log restano esclusi perché in uso.
-- **Zero telemetria:** l'app non invia nulla online; contatta la rete solo se scegli un percorso `\\server\cartella` o se attivi manualmente la notifica numerica `ntfy.sh`.
+- **Tutto resta in locale:** impostazioni e preferiti (`config.json`), coda (`queue.json`), registro file illeggibili (`danneggiati.txt`) e resoconti leggibili in italiano (`logs\`) restano nella cartella del programma e sono esclusi da Git.
+- **Zero telemetria:** l'app non invia nulla online; usa la rete solo se scegli un percorso `\\server\cartella` o se attivi manualmente la notifica `ntfy.sh` (che trasmette **solo conteggi numerici**, mai nomi di file o percorsi).
 
 ---
 
-## 🔧 Sviluppo e prove
+## 🔧 Sviluppo, prove e build
 
-Per eseguire le **prove automatiche offline** (codifica UTF-8 BOM/CRLF, sintassi PowerShell 5.1 e C# 5, controlli sicurezza su argomenti robocopy e `Test-Coppia`, esclusioni, SPOSTA sicuro, Disco danneggiato simulato, salvataggio coda e ripresa parziali in cartelle temporanee `%TEMP%`):
+Tutto si compila e si testa su qualsiasi Windows 10/11 senza installare SDK esterni (usa `csc.exe` di .NET Framework 4.8 integrato in Windows):
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File prove.ps1
+# Compila TrasferisciOvunque.exe
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\compila.ps1
+
+# Compila in %TEMP% ed esegue tutte le 18 prove automatiche isolate
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\prove.ps1
 ```
 
-Su GitHub Actions, [`.github/workflows/controlli.yml`](.github/workflows/controlli.yml) esegue automaticamente `prove.ps1` su Windows a ogni modifica.
+Su GitHub Actions:
+- [`.github/workflows/controlli.yml`](.github/workflows/controlli.yml) compila ed esegue `prove.ps1` su Windows a ogni modifica;
+- [`.github/workflows/release.yml`](.github/workflows/release.yml) pubblica `TrasferisciOvunque.exe` con SHA-256 solo quando viene creato un tag `v*`.
 
 <details>
 <summary><strong>Struttura dei file nella repository</strong></summary>
 
 | File | Contenuto |
 | --- | --- |
-| `Trasferisci Ovunque.bat` | Launcher rapido per aprire la finestra su Windows |
-| `trasferisci_ovunque.ps1` | Interfaccia grafica WPF, coda, riepilogo, browser cartelle e dialogo guida |
-| `motore.ps1` | Motore C# 5 / PowerShell per analisi spazio, robocopy, verifica byte e modalità Disco danneggiato |
-| `prove.ps1` | Suite di prove automatiche isolate su cartelle temporanee |
-| `.github/workflows/controlli.yml` | Controllo automatico su GitHub (`prove.ps1`) |
-| `AGENTS.md` | Regole tecniche (UTF-8 con BOM + CRLF sui `.ps1`, vincoli di sicurezza) |
-| `docs/` | Schermate dell'interfaccia usate nel README |
+| `src/HashEngine.cs` | Implementazione streaming `XXH64` (C# puro), `SHA-256` e gestione/verifica elenchi checksum |
+| `src/Models.cs` | Modelli coda, stato file, configurazione e persistenza JSON retrocompatibile |
+| `src/NativeStorage.cs` | API Win32 (percorsi lunghi `\\?\`, cluster reali, dischi, analisi piano, barra scura DWM, *Invia a*) |
+| `src/TransferEngine.cs` | Motore copia multi-flusso, scrittura atomica `.part`, ripresa a metà file, pausa/riprendi, multi-destinazione, SPOSTA sicuro |
+| `src/FragileEngine.cs` | Motore dedicato *Disco danneggiato* (timeout 30 s, `CancelSynchronousIo`, `danneggiati.txt`) |
+| `src/MainWindow.xaml` | Interfaccia WPF moderna a 3 schede con grafico velocità live e master-detail file-per-file |
+| `src/MainWindowController.cs` | Logica UI, coda, filtri, grafico real-time e scheda Verifica checksum |
+| `src/Dialogs.cs` | Riepilogo prima di partire, browser cartelle, guida rapida, countdown e input |
+| `src/IconGenerator.cs` | Generatore icona vettoriale multi-risoluzione (`.ico` / `.png`) |
+| `src/Program.cs` | Entry point WPF, caricamento risorse e gestione argomenti |
+| `compila.ps1` | Script di build a zero dipendenze con `csc.exe` (.NET 4.8) |
+| `prove.ps1` | Suite di 18 prove automatiche isolate in `%TEMP%` |
+| `Trasferisci Ovunque.bat` | Launcher rapido per avviare `TrasferisciOvunque.exe` |
+| `docs/` | Icona e schermate dell'interfaccia usate nel README |
 
 </details>
 

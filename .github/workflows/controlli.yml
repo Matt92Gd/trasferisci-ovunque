@@ -1,6 +1,6 @@
 name: Controlli
 
-# Verifica codifica, sintassi PowerShell 5.1 / C# e prove automatiche su cartelle temporanee finte.
+# Compila TrasferisciOvunque.exe (.NET 4.8) ed esegue tutte le 18 prove automatiche in %TEMP%.
 on:
   push:
   pull_request:
@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Esegui prove automatiche (PowerShell 5.1)
+      - name: Compila ed esegui prove automatiche v2
         run: |
           $ErrorActionPreference = "Stop"
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\prove.ps1
