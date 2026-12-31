@@ -493,6 +493,35 @@ try {
         $coll = [TrasferisciOvunque.NativeStorage]::FindQueueCollisions([TrasferisciOvunque.TransferPlan[]]@($p1, $p2))
         Assert-Vero ($coll.Length -ge 1) 'FindQueueCollisions doveva segnalare lo scontro'
     }
+
+    # 19. Avvio e chiusura pulita dell'exe standalone (verifica supporto percorsi \\?\ in .NET 4.8 senza .config)
+    Invoke-Prova '19. Avvio e chiusura pulita di TrasferisciOvunque.exe standalone (salva config.json senza errori)' {
+        $t19 = Join-Path $radice 't19_app'
+        [void][System.IO.Directory]::CreateDirectory($t19)
+        $exe19 = Join-Path $t19 'TrasferisciOvunque.exe'
+        Copy-Item -LiteralPath $exeTest -Destination $exe19 -Force
+
+        $p = Start-Process -FilePath $exe19 -PassThru
+        try {
+            $okWin = $false
+            for ($w = 0; $w -lt 40; $w++) {
+                Start-Sleep -Milliseconds 100
+                $p.Refresh()
+                if ($p.HasExited) { throw "L'exe si e' chiuso prematuramente (ExitCode=$($p.ExitCode))" }
+                if ($p.MainWindowHandle -ne [IntPtr]::Zero) { $okWin = $true; break }
+            }
+            Assert-Vero $okWin 'Finestra principale non comparsa entro 4 secondi'
+            Start-Sleep -Milliseconds 300
+            Assert-Vero ($p.CloseMainWindow()) 'CloseMainWindow ha restituito False'
+            $closed = $p.WaitForExit(3000)
+            Assert-Vero $closed 'L''exe non si e'' chiuso entro 3 secondi (possibile errore su Closing)'
+            Assert-Vero ($p.ExitCode -eq 0) "ExitCode atteso 0, ottenuto $($p.ExitCode)"
+            Assert-Vero (Test-Path -LiteralPath (Join-Path $t19 'config.json') -PathType Leaf) 'config.json non salvato alla chiusura'
+        }
+        finally {
+            if (-not $p.HasExited) { try { $p.Kill() } catch {} }
+        }
+    }
 }
 finally {
     try { [TrasferisciOvunque.FragileEngine]::Guasti = $null } catch {}

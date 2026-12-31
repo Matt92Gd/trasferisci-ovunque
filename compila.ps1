@@ -20,6 +20,7 @@ try {
     $versione = if ($verMatch.Success) { $verMatch.Groups[1].Value } else { '2.0.0' }
 
     $asmInfo = @"
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: System.Reflection.AssemblyTitle("Trasferisci Ovunque")]
 [assembly: System.Reflection.AssemblyDescription("Copia, sposta e verifica file su Windows con hash al volo e recupero dischi danneggiati")]
 [assembly: System.Reflection.AssemblyVersion("$versione.0")]

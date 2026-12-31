@@ -10,7 +10,7 @@ Programma Windows **v2** in C# 5 e WPF compilato in un unico `TrasferisciOvunque
 ## File principali
 - `src/`: codice C# 5 e XAML (`HashEngine.cs`, `Models.cs`, `NativeStorage.cs`, `TransferEngine.cs`, `FragileEngine.cs`, `MainWindow.xaml`, `MainWindowController.cs`, `Dialogs.cs`, `IconGenerator.cs`, `Program.cs`, `app.manifest`).
 - `compila.ps1`: genera l'icona e compila `TrasferisciOvunque.exe` con `/warn:4`.
-- `prove.ps1`: compila in `%TEMP%` ed esegue 18 prove automatiche isolate.
+- `prove.ps1`: compila in `%TEMP%` ed esegue 19 prove automatiche isolate.
 - `Trasferisci Ovunque.bat`: avvia `TrasferisciOvunque.exe` (o lo compila se assente).
 - `config.json`, `queue.json`, `danneggiati.txt`, `logs\` e `TrasferisciOvunque.exe` sono locali ed esclusi da Git (`.gitignore`).
 

@@ -345,7 +345,7 @@ namespace TrasferisciOvunque
                     _engine.Cancel();
                 }
                 SaveCurrentConfig();
-                StatePersistence.SaveQueue(_queuePath, _queue);
+                try { StatePersistence.SaveQueue(_queuePath, _queue); } catch { }
                 NativeStorage.SetKeepAwake(false);
             };
         }

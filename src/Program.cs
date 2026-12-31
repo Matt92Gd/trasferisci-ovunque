@@ -16,6 +16,10 @@ namespace TrasferisciOvunque
         [STAThread]
         public static int Main(string[] args)
         {
+            // Abilita il supporto nativo ai percorsi lunghi \\?\ in .NET Framework 4.8 standalone (senza .exe.config).
+            AppContext.SetSwitch("Switch.System.IO.UseLegacyPathHandling", false);
+            AppContext.SetSwitch("Switch.System.IO.BlockLongPaths", false);
+
             try
             {
                 string demoDir = null;
