@@ -40,3 +40,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\compila.ps1
 Su GitHub Actions:
 - `.github/workflows/controlli.yml` esegue `prove.ps1` su Windows a ogni `push` e `pull_request`.
 - `.github/workflows/release.yml` compila, testa e pubblica la Release con `TrasferisciOvunque.exe` e SHA-256 solo su tag `v*`.
+
+## Prossimi aggiornamenti
+- Il piano delle prossime versioni è in `PROSSIMI_AGGIORNAMENTI.md` (pubblico): leggilo prima di aggiungere funzioni e aggiornalo quando una voce è fatta.
+- Sul PC di chi sviluppa può esserci anche `PIANO_INTERNO.md` (in `.gitignore`, mai su GitHub) con le prove a mano e le note di lavoro: se c'è, leggilo.

@@ -136,6 +136,7 @@ Su GitHub Actions:
 | `src/Program.cs` | Entry point WPF, caricamento risorse e gestione argomenti |
 | `compila.ps1` | Script di build a zero dipendenze con `csc.exe` (.NET 4.8) |
 | `prove.ps1` | Suite di 24 prove automatiche isolate in `%TEMP%` (inclusi i self-test dentro l'exe: motore e finestra) |
+| [`PROSSIMI_AGGIORNAMENTI.md`](PROSSIMI_AGGIORNAMENTI.md) | Piano dei prossimi aggiornamenti (idee in ordine di priorità, senza date) |
 | `Trasferisci Ovunque.bat` | Launcher rapido per avviare `TrasferisciOvunque.exe` |
 | `docs/` | Icona e schermate dell'interfaccia usate nel README |
 
