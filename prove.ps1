@@ -80,9 +80,9 @@ try {
     [void][System.Reflection.Assembly]::LoadFrom($exeTest)
     [TrasferisciOvunque.NativeStorage]::ProgramDir = $script:Cartella
 
-    # 4. Caricamento risorsa XAML MainWindow e controller in STA
-    Invoke-Prova '4. Caricamento UI WPF MainWindow.xaml dalla risorsa incapsulata' {
-        $resSta = & powershell.exe -NoProfile -STA -Command "[void][System.Reflection.Assembly]::LoadFrom('$exeTest'); `$w = [TrasferisciOvunque.Program]::LoadMainWindow(); `$c = New-Object TrasferisciOvunque.MainWindowController(`$w, [string[]]@(), `$true); if (`$w.FindName('SpeedCanvas') -and `$w.FindName('LvFiles')) { 'UI_OK' }"
+    # 4. Caricamento risorsa XAML MainWindow, sidebar 5 viste e controller in STA
+    Invoke-Prova '4. Caricamento UI WPF MainWindow.xaml (sidebar 5 viste + controller)' {
+        $resSta = & powershell.exe -NoProfile -STA -Command "[void][System.Reflection.Assembly]::LoadFrom('$exeTest'); `$w = [TrasferisciOvunque.Program]::LoadMainWindow(); `$c = New-Object TrasferisciOvunque.MainWindowController(`$w, [string[]]@(), `$true); `$c.PopulateDemoForScreenshots(); foreach (`$tab in 'NEW','TRANSFERS','DISKS','VERIFY','SETTINGS') { `$c.SelectMainTabForScreenshot(`$tab) }; if (`$w.FindName('SpeedCanvas') -and `$w.FindName('NavDisks') -and `$w.FindName('DropVisualBox') -and `$w.FindName('ChkConfirmClose')) { 'UI_OK' }"
         Assert-Vero ($resSta -contains 'UI_OK') "Verifica XAML fallita: $resSta"
     }
 
@@ -494,33 +494,71 @@ try {
         Assert-Vero ($coll.Length -ge 1) 'FindQueueCollisions doveva segnalare lo scontro'
     }
 
-    # 19. Avvio e chiusura pulita dell'exe standalone (verifica supporto percorsi \\?\ in .NET 4.8 senza .config)
-    Invoke-Prova '19. Avvio e chiusura pulita di TrasferisciOvunque.exe standalone (salva config.json senza errori)' {
-        $t19 = Join-Path $radice 't19_app'
-        [void][System.IO.Directory]::CreateDirectory($t19)
-        $exe19 = Join-Path $t19 'TrasferisciOvunque.exe'
-        Copy-Item -LiteralPath $exeTest -Destination $exe19 -Force
+    # 19. Conferma alla chiusura con la X (di default protegge da chiusure per sbaglio; disattivabile da config)
+    Invoke-Prova '19. Conferma alla chiusura su X (blocca chiusura accidentale di default, chiude subito se disattivata)' {
+        # 19a: default ConfirmOnClose = true -> premendo X resta aperto mostrando la conferma
+        $t19a = Join-Path $radice 't19a_app'
+        [void][System.IO.Directory]::CreateDirectory($t19a)
+        $exe19a = Join-Path $t19a 'TrasferisciOvunque.exe'
+        Copy-Item -LiteralPath $exeTest -Destination $exe19a -Force
 
-        $p = Start-Process -FilePath $exe19 -PassThru
+        $pa = Start-Process -FilePath $exe19a -PassThru
         try {
             $okWin = $false
             for ($w = 0; $w -lt 40; $w++) {
                 Start-Sleep -Milliseconds 100
-                $p.Refresh()
-                if ($p.HasExited) { throw "L'exe si e' chiuso prematuramente (ExitCode=$($p.ExitCode))" }
-                if ($p.MainWindowHandle -ne [IntPtr]::Zero) { $okWin = $true; break }
+                $pa.Refresh()
+                if ($pa.HasExited) { throw "L'exe si e' chiuso prematuramente (ExitCode=$($pa.ExitCode))" }
+                if ($pa.MainWindowHandle -ne [IntPtr]::Zero) { $okWin = $true; break }
             }
-            Assert-Vero $okWin 'Finestra principale non comparsa entro 4 secondi'
-            Start-Sleep -Milliseconds 300
-            Assert-Vero ($p.CloseMainWindow()) 'CloseMainWindow ha restituito False'
-            $closed = $p.WaitForExit(3000)
-            Assert-Vero $closed 'L''exe non si e'' chiuso entro 3 secondi (possibile errore su Closing)'
-            Assert-Vero ($p.ExitCode -eq 0) "ExitCode atteso 0, ottenuto $($p.ExitCode)"
-            Assert-Vero (Test-Path -LiteralPath (Join-Path $t19 'config.json') -PathType Leaf) 'config.json non salvato alla chiusura'
+            Assert-Vero $okWin 'Finestra principale non comparsa (19a)'
+            Start-Sleep -Milliseconds 250
+            Assert-Vero ($pa.CloseMainWindow()) 'CloseMainWindow ha restituito False (19a)'
+            Start-Sleep -Milliseconds 500
+            $pa.Refresh()
+            Assert-Vero (-not $pa.HasExited) 'Con ConfirmOnClose=true la finestra NON doveva chiudersi senza conferma!'
         }
         finally {
-            if (-not $p.HasExited) { try { $p.Kill() } catch {} }
+            if (-not $pa.HasExited) { try { $pa.Kill() } catch {} }
         }
+
+        # 19b: ConfirmOnClose = false -> premendo X si chiude pulito in <3s salvando config.json
+        $t19b = Join-Path $radice 't19b_app'
+        [void][System.IO.Directory]::CreateDirectory($t19b)
+        $exe19b = Join-Path $t19b 'TrasferisciOvunque.exe'
+        Copy-Item -LiteralPath $exeTest -Destination $exe19b -Force
+        [System.IO.File]::WriteAllText((Join-Path $t19b 'config.json'), '{"ConfirmOnClose":false}', [System.Text.Encoding]::UTF8)
+
+        $pb = Start-Process -FilePath $exe19b -PassThru
+        try {
+            $okWin = $false
+            for ($w = 0; $w -lt 40; $w++) {
+                Start-Sleep -Milliseconds 100
+                $pb.Refresh()
+                if ($pb.HasExited) { throw "L'exe si e' chiuso prematuramente (ExitCode=$($pb.ExitCode))" }
+                if ($pb.MainWindowHandle -ne [IntPtr]::Zero) { $okWin = $true; break }
+            }
+            Assert-Vero $okWin 'Finestra principale non comparsa (19b)'
+            Start-Sleep -Milliseconds 250
+            Assert-Vero ($pb.CloseMainWindow()) 'CloseMainWindow ha restituito False (19b)'
+            $closed = $pb.WaitForExit(3000)
+            Assert-Vero $closed 'L''exe non si e'' chiuso entro 3 secondi con ConfirmOnClose=false'
+            Assert-Vero ($pb.ExitCode -eq 0) "ExitCode atteso 0, ottenuto $($pb.ExitCode)"
+            Assert-Vero (Test-Path -LiteralPath (Join-Path $t19b 'config.json') -PathType Leaf) 'config.json non salvato'
+        }
+        finally {
+            if (-not $pb.HasExited) { try { $pb.Kill() } catch {} }
+        }
+    }
+
+    # 20. Auto-collaudo completo DENTRO TrasferisciOvunque.exe standalone (percorsi >260 char, multi-dest con preesistente, manifest, MoveFileExW)
+    Invoke-Prova '20. Self-test end-to-end dentro exe standalone (percorsi >260 char, multi-dest, manifest)' {
+        $t20 = Join-Path $radice 't20_standalone'
+        [void][System.IO.Directory]::CreateDirectory($t20)
+        $p20 = Start-Process -FilePath $exeTest -ArgumentList '--self-test', "`"$t20`"" -Wait -PassThru
+        $resFile = Join-Path $t20 'selftest_result.txt'
+        $txt = if (Test-Path -LiteralPath $resFile) { [System.IO.File]::ReadAllText($resFile, [System.Text.Encoding]::UTF8) } else { 'nessun file risultato' }
+        Assert-Vero ($p20.ExitCode -eq 0 -and $txt -eq 'SELFTEST_OK') "Self-test standalone fallito (ExitCode=$($p20.ExitCode)): $txt"
     }
 }
 finally {

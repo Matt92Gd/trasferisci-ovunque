@@ -1,36 +1,82 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Trasferisci Ovunque"
-        Width="1220" Height="820" MinWidth="1020" MinHeight="680"
+        Width="1280" Height="830" MinWidth="1060" MinHeight="690"
         WindowStartupLocation="CenterScreen" AllowDrop="True"
-        Background="#0A0F1C" Foreground="#E2E8F0" FontFamily="Segoe UI"
+        Background="#080D18" Foreground="#E2E8F0" FontFamily="Segoe UI"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="ClearType">
 
     <Window.Resources>
-        <!-- Colori tema -->
-        <SolidColorBrush x:Key="BgBase" Color="#0A0F1C"/>
-        <SolidColorBrush x:Key="BgCard" Color="#111827"/>
-        <SolidColorBrush x:Key="BgCardHover" Color="#162134"/>
-        <SolidColorBrush x:Key="BgInput" Color="#0C1322"/>
-        <SolidColorBrush x:Key="BorderSubtle" Color="#1E293B"/>
-        <SolidColorBrush x:Key="BorderFocus" Color="#38BDF8"/>
-        <SolidColorBrush x:Key="TextMain" Color="#F1F5F9"/>
-        <SolidColorBrush x:Key="TextMuted" Color="#94A3B8"/>
-        <SolidColorBrush x:Key="TextDim" Color="#64748B"/>
-        <SolidColorBrush x:Key="AccentCyan" Color="#38BDF8"/>
-        <SolidColorBrush x:Key="AccentGreen" Color="#22C55E"/>
-        <SolidColorBrush x:Key="AccentPurple" Color="#A855F7"/>
-        <SolidColorBrush x:Key="AccentAmber" Color="#F59E0B"/>
-        <SolidColorBrush x:Key="AccentRed" Color="#EF4444"/>
+        <!-- ScrollBar scura sottile moderna -->
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="MinWidth" Value="8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border x:Name="tb" Background="#243247" CornerRadius="4" Margin="1"/>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="tb" Property="Background" Value="#38BDF8"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Height" Value="8"/>
+                    <Setter Property="MinHeight" Value="8"/>
+                    <Setter Property="Width" Value="Auto"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ScrollBar">
+                                <Grid Background="Transparent">
+                                    <Track x:Name="PART_Track" IsDirectionReversed="False">
+                                        <Track.Thumb>
+                                            <Thumb>
+                                                <Thumb.Template>
+                                                    <ControlTemplate TargetType="Thumb">
+                                                        <Border x:Name="tb" Background="#243247" CornerRadius="4" Margin="1"/>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="tb" Property="Background" Value="#38BDF8"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Thumb.Template>
+                                            </Thumb>
+                                        </Track.Thumb>
+                                    </Track>
+                                </Grid>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
 
         <!-- Pulsante standard -->
         <Style TargetType="Button">
-            <Setter Property="Background" Value="#172033"/>
+            <Setter Property="Background" Value="#151F32"/>
             <Setter Property="Foreground" Value="#E2E8F0"/>
-            <Setter Property="BorderBrush" Value="#28354D"/>
+            <Setter Property="BorderBrush" Value="#25344D"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="Padding" Value="13,7"/>
             <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -40,7 +86,7 @@
                         <Border x:Name="bd" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="7" Padding="{TemplateBinding Padding}">
+                                CornerRadius="8" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -51,7 +97,7 @@
                                 <Setter TargetName="bd" Property="Opacity" Value="0.76"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="bd" Property="Opacity" Value="0.38"/>
+                                <Setter TargetName="bd" Property="Opacity" Value="0.36"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -59,58 +105,58 @@
             </Setter>
         </Style>
 
-        <!-- Pulsante primario verde -->
         <Style x:Key="BtnPrimary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="#15803D"/>
             <Setter Property="BorderBrush" Value="#22C55E"/>
             <Setter Property="Foreground" Value="#FFFFFF"/>
         </Style>
 
-        <!-- Pulsante primario ciano -->
         <Style x:Key="BtnCyan" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="#0369A1"/>
             <Setter Property="BorderBrush" Value="#38BDF8"/>
             <Setter Property="Foreground" Value="#FFFFFF"/>
         </Style>
 
-        <!-- Pulsante pericolo rosso -->
         <Style x:Key="BtnDanger" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="#7F1D1D"/>
             <Setter Property="BorderBrush" Value="#DC2626"/>
             <Setter Property="Foreground" Value="#FEE2E2"/>
         </Style>
 
-        <!-- Pulsante ghost compatto -->
         <Style x:Key="BtnGhost" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="#243247"/>
+            <Setter Property="BorderBrush" Value="#223149"/>
             <Setter Property="Foreground" Value="#CBD5E1"/>
-            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="Padding" Value="11,6"/>
             <Setter Property="FontSize" Value="12"/>
         </Style>
 
-        <!-- Segmented Control (RadioButton a pillola moderna) -->
-        <Style x:Key="NavTabRadio" TargetType="RadioButton">
+        <!-- Voce Sidebar (RadioButton elegante con indicatore luminoso a sinistra) -->
+        <Style x:Key="SidebarNavItem" TargetType="RadioButton">
             <Setter Property="Foreground" Value="#94A3B8"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Padding" Value="14,7"/>
+            <Setter Property="Margin" Value="0,2"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="bd" Background="Transparent" BorderBrush="Transparent"
-                                BorderThickness="1" CornerRadius="7" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border x:Name="bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="9" Padding="10,9">
+                            <Grid>
+                                <Border x:Name="pill" Width="3" Height="18" CornerRadius="2" Background="Transparent"
+                                        HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-10,0,0,0"/>
+                                <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+                            </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#162033"/>
+                                <Setter TargetName="bd" Property="Background" Value="#131E32"/>
                                 <Setter Property="Foreground" Value="#E2E8F0"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#1A2942"/>
-                                <Setter TargetName="bd" Property="BorderBrush" Value="#38BDF8"/>
+                                <Setter TargetName="bd" Property="Background" Value="#13253E"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="#1E3A5F"/>
+                                <Setter TargetName="pill" Property="Background" Value="#38BDF8"/>
                                 <Setter Property="Foreground" Value="#F8FAFC"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -119,21 +165,48 @@
             </Setter>
         </Style>
 
+        <!-- Voce azione Sidebar (Button trasparente coerente) -->
+        <Style x:Key="SidebarActionBtn" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#94A3B8"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="10,8">
+                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#131E32"/>
+                                <Setter Property="Foreground" Value="#F1F5F9"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Segmented Control -->
         <Style x:Key="SegmentRadio" TargetType="RadioButton">
             <Setter Property="Foreground" Value="#94A3B8"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Padding" Value="12,5"/>
+            <Setter Property="Padding" Value="13,6"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="bd" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="bd" Background="Transparent" CornerRadius="7" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#172235"/>
+                                <Setter TargetName="bd" Property="Background" Value="#172338"/>
                                 <Setter Property="Foreground" Value="#E2E8F0"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
@@ -146,18 +219,47 @@
             </Setter>
         </Style>
 
+        <!-- Card selezionabile (COPIA vs SPOSTA) -->
+        <Style x:Key="ActionCardRadio" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="#CBD5E1"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="bd" Background="#0C1424" BorderBrush="#1E2B42" BorderThickness="1.5" CornerRadius="10" Padding="13,10">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="BorderBrush" Value="#334C70"/>
+                                <Setter TargetName="bd" Property="Background" Value="#101B2F"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#11243C"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="#38BDF8"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="bd" Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Pillola filtro coda -->
         <Style x:Key="FilterPillRadio" TargetType="RadioButton">
             <Setter Property="Foreground" Value="#94A3B8"/>
             <Setter Property="FontSize" Value="11.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="Padding" Value="11,5"/>
             <Setter Property="Margin" Value="2,0"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="bd" Background="#111827" BorderBrush="#1E293B" BorderThickness="1"
-                                CornerRadius="12" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="bd" Background="#0F1727" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="13" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -166,7 +268,7 @@
                                 <Setter Property="Foreground" Value="#F1F5F9"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#16324F"/>
+                                <Setter TargetName="bd" Property="Background" Value="#14314E"/>
                                 <Setter TargetName="bd" Property="BorderBrush" Value="#38BDF8"/>
                                 <Setter Property="Foreground" Value="#E0F2FE"/>
                             </Trigger>
@@ -178,11 +280,11 @@
 
         <!-- Input testo -->
         <Style TargetType="TextBox">
-            <Setter Property="Background" Value="#0C1322"/>
+            <Setter Property="Background" Value="#0A111F"/>
             <Setter Property="Foreground" Value="#F1F5F9"/>
-            <Setter Property="BorderBrush" Value="#243247"/>
+            <Setter Property="BorderBrush" Value="#223149"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="9,6"/>
+            <Setter Property="Padding" Value="10,7"/>
             <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="CaretBrush" Value="#38BDF8"/>
@@ -190,7 +292,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
                         <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7">
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
                             <ScrollViewer x:Name="PART_ContentHost" Margin="2"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -203,66 +305,34 @@
             </Setter>
         </Style>
 
+        <!-- CheckBox moderno stile pillola spunta -->
         <Style TargetType="CheckBox">
             <Setter Property="Foreground" Value="#CBD5E1"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="Cursor" Value="Hand"/>
-        </Style>
-
-        <Style TargetType="ComboBoxItem">
-            <Setter Property="Background" Value="#111827"/>
-            <Setter Property="Foreground" Value="#E2E8F0"/>
-            <Setter Property="Padding" Value="9,6"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Style.Triggers>
-                <Trigger Property="IsHighlighted" Value="True">
-                    <Setter Property="Background" Value="#1E3A5F"/>
-                    <Setter Property="Foreground" Value="#FFFFFF"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
-        <Style TargetType="ComboBox">
-            <Setter Property="Background" Value="#0C1322"/>
-            <Setter Property="Foreground" Value="#E2E8F0"/>
-            <Setter Property="BorderBrush" Value="#28354D"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="9,4"/>
-            <Setter Property="FontSize" Value="12"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="ComboBox">
-                        <Grid>
-                            <ToggleButton x:Name="ToggleBtn" Focusable="False" ClickMode="Press"
-                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
-                                <ToggleButton.Template>
-                                    <ControlTemplate TargetType="ToggleButton">
-                                        <Border Background="#0C1322" BorderBrush="#28354D" BorderThickness="1" CornerRadius="6" Padding="8,4">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="16"/>
-                                                </Grid.ColumnDefinitions>
-                                                <Path Grid.Column="1" Data="M0,0 L4,4 L8,0" Stroke="#94A3B8" StrokeThickness="1.5"
-                                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                            </Grid>
-                                        </Border>
-                                    </ControlTemplate>
-                                </ToggleButton.Template>
-                            </ToggleButton>
-                            <ContentPresenter IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}"
-                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
-                                              Margin="9,4,24,4" VerticalAlignment="Center" HorizontalAlignment="Left"/>
-                            <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False">
-                                <Border Background="#111827" BorderBrush="#334155" BorderThickness="1" CornerRadius="6" MinWidth="{TemplateBinding ActualWidth}" Margin="0,2,0,0">
-                                    <ScrollViewer MaxHeight="200">
-                                        <StackPanel IsItemsHost="True"/>
-                                    </ScrollViewer>
-                                </Border>
-                            </Popup>
-                        </Grid>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border x:Name="box" Width="17" Height="17" CornerRadius="5" Background="#0C1424" BorderBrush="#334B6B" BorderThickness="1.5" Margin="0,0,8,0">
+                                <Path x:Name="chk" Data="M3,8 L6.5,11.5 L13,4.5" Stroke="#FFFFFF" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed"/>
+                            </Border>
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="box" Property="Background" Value="#0284C7"/>
+                                <Setter TargetName="box" Property="BorderBrush" Value="#38BDF8"/>
+                                <Setter TargetName="chk" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="box" Property="BorderBrush" Value="#38BDF8"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -270,11 +340,11 @@
 
         <!-- ListView moderno -->
         <Style TargetType="GridViewColumnHeader">
-            <Setter Property="Background" Value="#0D1424"/>
+            <Setter Property="Background" Value="#0C1322"/>
             <Setter Property="Foreground" Value="#64748B"/>
-            <Setter Property="BorderBrush" Value="#1E293B"/>
+            <Setter Property="BorderBrush" Value="#1B273B"/>
             <Setter Property="BorderThickness" Value="0,0,0,1"/>
-            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="Padding" Value="10,8"/>
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="HorizontalContentAlignment" Value="Left"/>
@@ -285,143 +355,435 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Padding" Value="4,6"/>
             <Setter Property="BorderThickness" Value="0,0,0,1"/>
-            <Setter Property="BorderBrush" Value="#152033"/>
+            <Setter Property="BorderBrush" Value="#131E31"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#141F33"/>
+                    <Setter Property="Background" Value="#131F34"/>
                 </Trigger>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="#16324F"/>
+                    <Setter Property="Background" Value="#15314F"/>
                     <Setter Property="Foreground" Value="#FFFFFF"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
     </Window.Resources>
 
-    <Grid Margin="14,12,14,12">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="232"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
 
-        <!-- ==================== HEADER + NAVIGAZIONE ==================== -->
-        <Border Grid.Row="0" Background="#111827" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="10" Padding="14,9" Margin="0,0,0,10">
+        <!-- ==================== SIDEBAR MODERNA A SINISTRA ==================== -->
+        <Border Grid.Column="0" Background="#0C1322" BorderBrush="#1A253A" BorderThickness="0,0,1,0" Padding="14,16,14,14">
             <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
 
-                <!-- Brand -->
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,22,0">
-                    <Border Width="30" Height="30" CornerRadius="8" Background="#0F2039" BorderBrush="#38BDF8" BorderThickness="1" Margin="0,0,10,0">
-                        <Path Data="M6,10 L18,10 M14,6 L18,10 L14,14 M18,18 L8,18 M11,15 L8,18 L11,21"
-                              Stroke="#38BDF8" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                              HorizontalAlignment="Center" VerticalAlignment="Center" Width="22" Height="22" Stretch="Uniform" Margin="4"/>
-                    </Border>
-                    <StackPanel VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Trasferisci Ovunque" FontSize="15.5" FontWeight="Bold" Foreground="#F8FAFC"/>
-                            <Border Background="#162944" CornerRadius="5" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="v2.0" FontSize="10.5" FontWeight="Bold" Foreground="#38BDF8"/>
-                            </Border>
+                <!-- Logo & Brand -->
+                <StackPanel Grid.Row="0" Margin="2,0,2,18">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="34" Height="34" CornerRadius="9" BorderBrush="#38BDF8" BorderThickness="1.2" Margin="0,0,10,0">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#122746" Offset="0"/>
+                                    <GradientStop Color="#0A1426" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Path Data="M6,10 L18,10 M14,6 L18,10 L14,14 M18,18 L8,18 M11,15 L8,18 L11,21"
+                                  Stroke="#38BDF8" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" Width="22" Height="22" Stretch="Uniform" Margin="5"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Trasferisci Ovunque" FontSize="14.5" FontWeight="Bold" Foreground="#F8FAFC"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                <Border Background="#132944" CornerRadius="4" Padding="5,1" Margin="0,0,6,0">
+                                    <TextBlock Text="v2.0" FontSize="10" FontWeight="Bold" Foreground="#38BDF8"/>
+                                </Border>
+                                <TextBlock x:Name="TxtDiskBadge" Text="● Dischi..." FontSize="11" Foreground="#4ADE80" VerticalAlignment="Center"/>
+                            </StackPanel>
                         </StackPanel>
-                        <TextBlock x:Name="TxtHeaderSub" Text="Copia, sposta e verifica con impronta al volo" FontSize="11" Foreground="#64748B"/>
                     </StackPanel>
                 </StackPanel>
 
-                <!-- Schede principali -->
-                <Border Grid.Column="1" Background="#0C1322" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="9" Padding="3" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="TabTransfers" Style="{StaticResource NavTabRadio}" GroupName="MainNav" IsChecked="True" Content="Trasferimenti"/>
-                        <RadioButton x:Name="TabNewJob" Style="{StaticResource NavTabRadio}" GroupName="MainNav" Content="Nuovo lavoro"/>
-                        <RadioButton x:Name="TabVerify" Style="{StaticResource NavTabRadio}" GroupName="MainNav" Content="Verifica file"/>
+                <!-- Menu principale -->
+                <StackPanel Grid.Row="1">
+                    <TextBlock Text="MENU" FontSize="10" FontWeight="Bold" Foreground="#475569" Margin="10,0,0,6"/>
+
+                    <RadioButton x:Name="NavNew" Style="{StaticResource SidebarNavItem}" GroupName="SideNav" IsChecked="True">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="22"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Path Data="M12,5 L12,19 M5,12 L19,12" Stroke="#38BDF8" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Left"/>
+                            <TextBlock Grid.Column="1" Text="Nuovo trasferimento" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        </Grid>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavTransfers" Style="{StaticResource SidebarNavItem}" GroupName="SideNav">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="22"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Path Data="M4,8 L18,8 M14,4 L18,8 L14,12 M20,16 L6,16 M10,12 L6,16 L10,20" Stroke="#4ADE80" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Left"/>
+                            <TextBlock Grid.Column="1" Text="Trasferimenti" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                            <Border x:Name="BadgeQueueNav" Grid.Column="2" Background="#16324F" CornerRadius="9" Padding="7,1" Visibility="Collapsed" VerticalAlignment="Center">
+                                <TextBlock x:Name="TxtQueueNavCount" Text="0" FontSize="10.5" FontWeight="Bold" Foreground="#7DD3FC"/>
+                            </Border>
+                        </Grid>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavDisks" Style="{StaticResource SidebarNavItem}" GroupName="SideNav">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="22"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Path Data="M3,6 L21,6 L21,18 L3,18 Z M6,14 L10,14 M17,14 A1,1 0 1,1 17.01,14" Stroke="#F59E0B" StrokeThickness="1.8" StrokeLineJoin="Round" Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Left"/>
+                            <TextBlock Grid.Column="1" Text="Dischi e Rete" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        </Grid>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavVerify" Style="{StaticResource SidebarNavItem}" GroupName="SideNav">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="22"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Path Data="M12,2 L20,5 L20,12 C20,17 16,20.5 12,22 C8,20.5 4,17 4,12 L4,5 Z M8.5,12 L11,14.5 L15.5,9.5" Stroke="#A855F7" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Left"/>
+                            <TextBlock Grid.Column="1" Text="Verifica file" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        </Grid>
+                    </RadioButton>
+                </StackPanel>
+
+                <!-- Mini stato live nella sidebar quando un lavoro è attivo -->
+                <Border x:Name="SideLiveCard" Grid.Row="2" Visibility="Collapsed" VerticalAlignment="Bottom"
+                        Background="#0F1B2E" BorderBrush="#1E3A5F" BorderThickness="1" CornerRadius="10" Padding="10,9" Margin="0,0,0,12" Cursor="Hand">
+                    <StackPanel>
+                        <TextBlock x:Name="TxtSideLiveTitle" Text="Trasferimento attivo" FontSize="11.5" FontWeight="Bold" Foreground="#38BDF8"/>
+                        <TextBlock x:Name="TxtSideLiveSub" Text="68% · 412 MB/s" FontSize="11" Foreground="#CBD5E1" Margin="0,2,0,6"/>
+                        <Border Background="#080D18" CornerRadius="3" Height="5" ClipToBounds="True">
+                            <ProgressBar x:Name="PbSideLive" Minimum="0" Maximum="100" Value="0" Background="Transparent" BorderThickness="0" Foreground="#38BDF8"/>
+                        </Border>
                     </StackPanel>
                 </Border>
 
-                <!-- Stato dischi + Guida -->
-                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border x:Name="BadgeDisks" Background="#0C2A22" BorderBrush="#14532D" BorderThickness="1" CornerRadius="12" Padding="10,4" Margin="0,0,8,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="TxtDiskBadge" Text="● Dischi..." FontSize="11.5" FontWeight="SemiBold" Foreground="#4ADE80"/>
-                    </Border>
-                    <Button x:Name="BtnRefreshDisksTop" Style="{StaticResource BtnGhost}" ToolTip="Aggiorna elenco dischi collegati" Margin="0,0,6,0" Padding="9,5">
+                <!-- Menu inferiore -->
+                <StackPanel Grid.Row="3">
+                    <Border Height="1" Background="#1A253A" Margin="4,0,4,10"/>
+                    <RadioButton x:Name="NavSettings" Style="{StaticResource SidebarNavItem}" GroupName="SideNav">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="22"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Path Data="M12,8 A4,4 0 1,0 12,16 A4,4 0 1,0 12,8 M12,2 L12,4 M12,20 L12,22 M4,12 L2,12 M22,12 L20,12 M5.6,5.6 L4.2,4.2 M19.8,19.8 L18.4,18.4 M18.4,5.6 L19.8,4.2 M4.2,19.8 L5.6,18.4" Stroke="#94A3B8" StrokeThickness="1.7" StrokeStartLineCap="Round" Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Left"/>
+                            <TextBlock Grid.Column="1" Text="Impostazioni" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        </Grid>
+                    </RadioButton>
+
+                    <Button x:Name="BtnOpenLogs" Style="{StaticResource SidebarActionBtn}">
                         <StackPanel Orientation="Horizontal">
-                            <Path Data="M12,4 A8,8 0 1,0 19.5,14 M12,4 L15,1 M12,4 L15,7" Stroke="#94A3B8" StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" Margin="0,0,5,0"/>
-                            <TextBlock Text="Dischi"/>
+                            <Path Data="M3,6 L9,6 L11,8 L21,8 L21,19 L3,19 Z" Stroke="#94A3B8" StrokeThickness="1.7" StrokeLineJoin="Round" Width="15" Height="15" Stretch="Uniform" Margin="0,0,10,0"/>
+                            <TextBlock Text="Cartella Log" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button x:Name="BtnGuide" Style="{StaticResource BtnGhost}" ToolTip="Guida rapida" Padding="10,5" Content="Guida"/>
+
+                    <Button x:Name="BtnGuide" Style="{StaticResource SidebarActionBtn}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="M12,2 A10,10 0 1,0 12,22 A10,10 0 1,0 12,2 M9.5,9 C9.5,7.5 10.6,6.5 12,6.5 C13.5,6.5 14.5,7.5 14.5,8.8 C14.5,10.5 12,11 12,13 M12,16.5 L12,17" Stroke="#94A3B8" StrokeThickness="1.7" StrokeStartLineCap="Round" Width="15" Height="15" Stretch="Uniform" Margin="0,0,10,0"/>
+                            <TextBlock Text="Guida rapida" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- ==================== AREA CONTENUTI (3 VISTE) ==================== -->
-        <Grid Grid.Row="1">
+        <!-- ==================== AREA CONTENUTI A DESTRA ==================== -->
+        <Grid Grid.Column="1" Margin="18,16,18,14">
 
-            <!-- ========== VISTA 1: TRASFERIMENTI (DASHBOARD LIVE) ========== -->
-            <Grid x:Name="ViewTransfers" Visibility="Visible">
+            <!-- ========== VISTA 1: NUOVO TRASFERIMENTO (GUIDATO A 3 PASSI) ========== -->
+            <Grid x:Name="ViewNewJob" Visibility="Visible">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="195"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Nuovo trasferimento" FontSize="20" FontWeight="Bold" Foreground="#F8FAFC"/>
+                        <TextBlock Text="Trascina qui file o cartelle, scegli dove metterli e avvia — prima di iniziare vedi sempre il riepilogo." FontSize="12.5" Foreground="#64748B" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <Button x:Name="BtnResetForm" Grid.Column="1" Style="{StaticResource BtnGhost}" Content="Pulisci campi" VerticalAlignment="Center"/>
+                </Grid>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
+                    <StackPanel>
+
+                        <!-- PASSO 1: ORIGINE + DROP ZONE VISIVA -->
+                        <Border x:Name="DropZoneCard" Background="#101828" BorderBrush="#233654" BorderThickness="1.5" CornerRadius="12" Padding="16,14" Margin="0,0,0,12">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="22" Height="22" CornerRadius="11" Background="#0C2D48" BorderBrush="#38BDF8" BorderThickness="1" Margin="0,0,9,0">
+                                            <TextBlock Text="1" FontSize="11.5" FontWeight="Bold" Foreground="#38BDF8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Text="Cosa vuoi trasferire?" FontSize="14" FontWeight="Bold" Foreground="#F1F5F9" VerticalAlignment="Center"/>
+                                        <Border Background="#13263E" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock x:Name="TxtSourceSummary" Text="Nessun file scelto" FontSize="11" FontWeight="SemiBold" Foreground="#7DD3FC"/>
+                                        </Border>
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Area Drop intuitiva -->
+                                <Border x:Name="DropVisualBox" Background="#0A111F" BorderBrush="#253957" BorderThickness="1" CornerRadius="9" Padding="14,11" Margin="0,0,0,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="38" Height="38" CornerRadius="9" Background="#11223A" Margin="0,0,12,0" VerticalAlignment="Center">
+                                            <Path Data="M12,16 L12,6 M8,10 L12,6 L16,10 M4,17 L4,19 L20,19 L20,17" Stroke="#38BDF8" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="18" Height="18" Stretch="Uniform"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="Trascina qui file o cartelle da Esplora File" FontSize="13" FontWeight="SemiBold" Foreground="#E2E8F0"/>
+                                            <TextBlock Text="Puoi trascinare anche più file e cartelle insieme, oppure usare i pulsanti a destra." FontSize="11.5" Foreground="#64748B" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button x:Name="BtnPickSrcFolder" Style="{StaticResource BtnCyan}" Content="Scegli cartella" Margin="0,0,8,0"/>
+                                            <Button x:Name="BtnPickSrcFiles" Content="Scegli file"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <TextBox x:Name="TxtSource" ToolTip="Percorso di origine (puoi anche incollarlo qui)"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- PASSO 2: DESTINAZIONE + DISCHI RAPIDI + PREFERITI -->
+                        <Border Background="#101828" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="12" Padding="16,14" Margin="0,0,0,12">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="22" Height="22" CornerRadius="11" Background="#0C2D48" BorderBrush="#38BDF8" BorderThickness="1" Margin="0,0,9,0">
+                                            <TextBlock Text="2" FontSize="11.5" FontWeight="Bold" Foreground="#38BDF8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Text="Dove vuoi metterli?" FontSize="14" FontWeight="Bold" Foreground="#F1F5F9" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtDestSpace" Text="" FontSize="12" FontWeight="SemiBold" Foreground="#4ADE80" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <Button x:Name="BtnSaveFavorite" Grid.Column="1" Style="{StaticResource BtnGhost}" Content="+ Salva nei preferiti" Padding="10,4"/>
+                                </Grid>
+
+                                <!-- Pillole rapide Dischi e Preferiti -->
+                                <WrapPanel x:Name="PanelQuickDisks" Margin="0,0,0,6"/>
+                                <WrapPanel x:Name="PanelFavorites" Margin="0,0,0,10"/>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="TxtDest" Margin="0,0,8,0" ToolTip="Percorso di destinazione (locale, USB o \\server\cartella)"/>
+                                    <Button x:Name="BtnPickDest" Grid.Column="1" Style="{StaticResource BtnCyan}" Content="Sfoglia..." Margin="0,0,6,0"/>
+                                    <Button x:Name="BtnAddExtraDest" Grid.Column="2" Style="{StaticResource BtnGhost}" Content="+ 2ª destinazione" ToolTip="Copia su più dischi contemporaneamente leggendo la sorgente una volta sola"/>
+                                </Grid>
+
+                                <Grid x:Name="RowExtraDests" Visibility="Collapsed" Margin="0,8,0,0">
+                                    <WrapPanel x:Name="PanelExtraDests"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- PASSO 3: AZIONE, VELOCITÀ E OPZIONI -->
+                        <Border Background="#101828" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="12" Padding="16,14" Margin="0,0,0,6">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                    <Border Width="22" Height="22" CornerRadius="11" Background="#0C2D48" BorderBrush="#38BDF8" BorderThickness="1" Margin="0,0,9,0">
+                                        <TextBlock Text="3" FontSize="11.5" FontWeight="Bold" Foreground="#38BDF8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Text="Come vuoi trasferirli?" FontSize="14" FontWeight="Bold" Foreground="#F1F5F9" VerticalAlignment="Center"/>
+                                </StackPanel>
+
+                                <!-- Card COPIA vs SPOSTA -->
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <RadioButton x:Name="RbCopy" Grid.Column="0" Style="{StaticResource ActionCardRadio}" GroupName="OpMode" IsChecked="True">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="COPIA" FontSize="13.5" FontWeight="Bold" Foreground="#4ADE80"/>
+                                                <Border Background="#0C2A1E" CornerRadius="5" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="Consigliata" FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80"/>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="Crea una copia sicura e lascia tutti gli originali intatti al loro posto." FontSize="11.5" Foreground="#94A3B8" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </RadioButton>
+
+                                    <RadioButton x:Name="RbMove" Grid.Column="2" Style="{StaticResource ActionCardRadio}" GroupName="OpMode">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="SPOSTA" FontSize="13.5" FontWeight="Bold" Foreground="#C084FC"/>
+                                                <Border Background="#241236" CornerRadius="5" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="Verifica obbligatoria" FontSize="10" FontWeight="SemiBold" Foreground="#D8B4FE"/>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="Copia, verifica l'impronta su disco e toglie gli originali solo se tutto è perfetto al 100%." FontSize="11.5" Foreground="#94A3B8" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                </Grid>
+
+                                <!-- Velocità e Hash -->
+                                <WrapPanel Margin="0,0,0,12">
+                                    <StackPanel Margin="0,0,20,6">
+                                        <TextBlock Text="PROFILO VELOCITÀ" FontSize="10.5" FontWeight="Bold" Foreground="#64748B" Margin="2,0,0,4"/>
+                                        <Border Background="#0A111F" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="9" Padding="3">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton x:Name="RbGentle" Style="{StaticResource SegmentRadio}" GroupName="SpeedMode" Content="Delicata" ToolTip="Rallenta per non disturbare NAS o altri programmi"/>
+                                                <RadioButton x:Name="RbNormal" Style="{StaticResource SegmentRadio}" GroupName="SpeedMode" IsChecked="True" Content="Normale" ToolTip="1 flusso: ideale per video e file grandi"/>
+                                                <RadioButton x:Name="RbFast" Style="{StaticResource SegmentRadio}" GroupName="SpeedMode" Content="Veloce (4x)" ToolTip="4 flussi in parallelo: ideale per SSD e foto"/>
+                                                <RadioButton x:Name="RbDamaged" Style="{StaticResource SegmentRadio}" GroupName="SpeedMode" Content="Disco danneggiato" ToolTip="Solo COPIA: salta file illeggibili senza bloccarsi"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <StackPanel Margin="0,0,0,6">
+                                        <TextBlock Text="IMPRONTA (HASH)" FontSize="10.5" FontWeight="Bold" Foreground="#64748B" Margin="2,0,0,4"/>
+                                        <Border Background="#0A111F" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="9" Padding="3">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton x:Name="RbXxh64" Style="{StaticResource SegmentRadio}" GroupName="HashAlg" IsChecked="True" Content="XXH64 (veloce)"/>
+                                                <RadioButton x:Name="RbSha256" Style="{StaticResource SegmentRadio}" GroupName="HashAlg" Content="SHA-256"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </WrapPanel>
+
+                                <WrapPanel Margin="0,0,0,10">
+                                    <CheckBox x:Name="ChkCreateSubfolder" Content="Crea sottocartella con il nome dell'origine" IsChecked="True" Margin="0,0,22,6"/>
+                                    <CheckBox x:Name="ChkVerifyHash" Content="Verifica ogni file su disco prima di confermarlo" IsChecked="True" Margin="0,0,22,6"/>
+                                    <CheckBox x:Name="ChkSaveChecksums" Content="Salva elenco checksum nella destinazione" Margin="0,0,0,6"/>
+                                </WrapPanel>
+
+                                <!-- Esclusioni rapide -->
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="320"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Escludi (facoltativo):" FontSize="12" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <TextBox x:Name="TxtEscludi" Grid.Column="1" Padding="8,5" FontSize="12"/>
+                                    <TextBlock Grid.Column="2" Text="es. *.tmp; node_modules; Thumbs.db" FontSize="11.5" Foreground="#475569" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Barra azioni fissa in fondo -->
+                <Border Grid.Row="2" Background="#0F1727" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="11" Padding="14,10" Margin="0,12,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="TxtNewJobHint" Text="Nessun file viene toccato finché non confermi nel Riepilogo." FontSize="12" Foreground="#64748B" VerticalAlignment="Center"/>
+                        <Button x:Name="BtnSimulateNew" Grid.Column="1" Style="{StaticResource BtnGhost}" Content="Simula (a vuoto)" Margin="0,0,8,0"/>
+                        <Button x:Name="BtnAddToQueue" Grid.Column="2" Content="+ Metti in coda" Margin="0,0,8,0" Padding="15,8"/>
+                        <Button x:Name="BtnRunNow" Grid.Column="3" Style="{StaticResource BtnPrimary}" Content="▶ Avvia trasferimento" Padding="20,8" FontSize="13"/>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- ========== VISTA 2: TRASFERIMENTI (DASHBOARD LIVE) ========== -->
+            <Grid x:Name="ViewTransfers" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="188"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- Barra azioni coda + filtri -->
-                <Grid Grid.Row="0" Margin="0,0,0,8">
+                <!-- Header -->
+                <Grid Grid.Row="0" Margin="0,0,0,10">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-
-                    <StackPanel Grid.Column="0" Orientation="Horizontal">
-                        <Button x:Name="BtnQuickNew" Style="{StaticResource BtnCyan}" Margin="0,0,6,0" Padding="12,6">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Data="M7,1 L7,13 M1,7 L13,7" Stroke="#FFFFFF" StrokeThickness="2" Width="11" Height="11" Stretch="Uniform" Margin="0,0,6,0"/>
-                                <TextBlock Text="Nuovo trasferimento"/>
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="BtnStartQueue" Style="{StaticResource BtnPrimary}" Margin="0,0,6,0" Padding="13,6">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Data="M3,2 L12,7 L3,12 Z" Fill="#FFFFFF" Width="10" Height="11" Stretch="Uniform" Margin="0,0,6,0"/>
-                                <TextBlock Text="Avvia coda"/>
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="BtnPauseResume" Margin="0,0,6,0" Padding="11,6" IsEnabled="False" Content="Pausa"/>
-                        <Button x:Name="BtnCancelRun" Style="{StaticResource BtnDanger}" Margin="0,0,6,0" Padding="11,6" IsEnabled="False" Content="Interrompi"/>
-                        <Button x:Name="BtnSimulate" Style="{StaticResource BtnGhost}" Margin="0,0,6,0" Padding="10,6" Content="Simula"/>
-                        <Button x:Name="BtnRemoveSelected" Style="{StaticResource BtnGhost}" Margin="0,0,6,0" Padding="10,6" Content="Rimuovi"/>
+                    <StackPanel>
+                        <TextBlock Text="Trasferimenti" FontSize="20" FontWeight="Bold" Foreground="#F8FAFC"/>
+                        <TextBlock x:Name="TxtTransfersSub" Text="Controlla la coda, la velocità in tempo reale e lo stato di ogni singolo file." FontSize="12" Foreground="#64748B" Margin="0,2,0,0"/>
                     </StackPanel>
-
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <RadioButton x:Name="FltAll" Style="{StaticResource FilterPillRadio}" GroupName="QueueFilter" IsChecked="True" Content="Tutti 0"/>
                         <RadioButton x:Name="FltActive" Style="{StaticResource FilterPillRadio}" GroupName="QueueFilter" Content="Attivi 0"/>
                         <RadioButton x:Name="FltAttention" Style="{StaticResource FilterPillRadio}" GroupName="QueueFilter" Content="Serve attenzione 0"/>
                         <RadioButton x:Name="FltDone" Style="{StaticResource FilterPillRadio}" GroupName="QueueFilter" Content="Completati 0"/>
-                        <Button x:Name="BtnClearDone" Style="{StaticResource BtnGhost}" Margin="8,0,0,0" Padding="9,4" Content="Pulisci finiti"/>
                     </StackPanel>
                 </Grid>
 
-                <!-- Tabella coda trasferimenti -->
-                <Border Grid.Row="1" Background="#111827" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="10" Margin="0,0,0,10" ClipToBounds="True">
+                <!-- Barra azioni coda -->
+                <Grid Grid.Row="1" Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="BtnStartQueue" Style="{StaticResource BtnPrimary}" Margin="0,0,7,0" Padding="14,7">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="M3,2 L12,7 L3,12 Z" Fill="#FFFFFF" Width="10" Height="11" Stretch="Uniform" Margin="0,0,7,0"/>
+                                <TextBlock Text="Avvia coda"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnPauseResume" Margin="0,0,7,0" Padding="13,7" IsEnabled="False" Content="Pausa"/>
+                        <Button x:Name="BtnCancelRun" Style="{StaticResource BtnDanger}" Margin="0,0,7,0" Padding="13,7" IsEnabled="False" Content="Interrompi"/>
+                        <Button x:Name="BtnSimulate" Style="{StaticResource BtnGhost}" Margin="0,0,7,0" Content="Simula"/>
+                        <Button x:Name="BtnRemoveSelected" Style="{StaticResource BtnGhost}" Margin="0,0,7,0" Content="Rimuovi"/>
+                        <Button x:Name="BtnClearDone" Style="{StaticResource BtnGhost}" Content="Pulisci finiti"/>
+                    </StackPanel>
+                    <Button x:Name="BtnQuickNew" Grid.Column="1" Style="{StaticResource BtnCyan}" Content="+ Nuovo lavoro" Padding="13,7"/>
+                </Grid>
+
+                <!-- Tabella coda -->
+                <Border Grid.Row="2" Background="#101828" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="11" Margin="0,0,0,10" ClipToBounds="True">
                     <Grid>
                         <ListView x:Name="LvQueue" Background="Transparent" BorderThickness="0" SelectionMode="Single">
                             <ListView.View>
                                 <GridView>
-                                    <GridViewColumn Header="LAVORO" Width="145" DisplayMemberBinding="{Binding NameLabel}"/>
-                                    <GridViewColumn Header="AZIONE" Width="70" DisplayMemberBinding="{Binding AzioneLabel}"/>
-                                    <GridViewColumn Header="DA" Width="195" DisplayMemberBinding="{Binding OrigineLabel}"/>
-                                    <GridViewColumn Header="A" Width="250" DisplayMemberBinding="{Binding DestLabel}"/>
-                                    <GridViewColumn Header="AVANZAMENTO" Width="168">
+                                    <GridViewColumn Header="LAVORO" Width="120" DisplayMemberBinding="{Binding NameLabel}"/>
+                                    <GridViewColumn Header="AZIONE" Width="62" DisplayMemberBinding="{Binding AzioneLabel}"/>
+                                    <GridViewColumn Header="DA" Width="162" DisplayMemberBinding="{Binding OrigineLabel}"/>
+                                    <GridViewColumn Header="A" Width="205" DisplayMemberBinding="{Binding DestLabel}"/>
+                                    <GridViewColumn Header="STATO" Width="158">
                                         <GridViewColumn.CellTemplate>
                                             <DataTemplate>
-                                                <Grid Width="152" Height="19">
-                                                    <Border Background="#0B1220" BorderBrush="#243247" BorderThickness="1" CornerRadius="5" ClipToBounds="True">
+                                                <Grid Width="142" Height="19">
+                                                    <Border Background="#080D18" BorderBrush="#243247" BorderThickness="1" CornerRadius="5" ClipToBounds="True">
                                                         <ProgressBar Value="{Binding ProgressPct, Mode=OneWay}" Minimum="0" Maximum="100"
                                                                      Background="Transparent" BorderThickness="0" Foreground="{Binding StatusBarColor}"/>
                                                     </Border>
@@ -431,63 +793,73 @@
                                             </DataTemplate>
                                         </GridViewColumn.CellTemplate>
                                     </GridViewColumn>
-                                    <GridViewColumn Header="VELOCITÀ" Width="92" DisplayMemberBinding="{Binding SpeedText}"/>
-                                    <GridViewColumn Header="TEMPO" Width="78" DisplayMemberBinding="{Binding EtaText}"/>
-                                    <GridViewColumn Header="FILE" Width="82" DisplayMemberBinding="{Binding FilesCountLabel}"/>
-                                    <GridViewColumn Header="DIM." Width="90" DisplayMemberBinding="{Binding SizeLabel}"/>
+                                    <GridViewColumn Header="VELOCITÀ" Width="80" DisplayMemberBinding="{Binding SpeedText}"/>
+                                    <GridViewColumn Header="TEMPO" Width="60" DisplayMemberBinding="{Binding EtaText}"/>
+                                    <GridViewColumn Header="FILE" Width="68" DisplayMemberBinding="{Binding FilesCountLabel}"/>
+                                    <GridViewColumn Header="DIM." Width="72" DisplayMemberBinding="{Binding SizeLabel}"/>
                                 </GridView>
                             </ListView.View>
                         </ListView>
 
-                        <!-- Empty state con drop diretto -->
                         <StackPanel x:Name="EmptyQueueHint" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
                             <TextBlock Text="Nessun trasferimento in coda" FontSize="15" FontWeight="SemiBold" Foreground="#64748B" HorizontalAlignment="Center"/>
-                            <TextBlock Text="Trascina qui file o cartelle da Esplora File, oppure clicca + Nuovo trasferimento" FontSize="12" Foreground="#475569" Margin="0,4,0,0" HorizontalAlignment="Center"/>
+                            <TextBlock Text="Trascina qui file o cartelle, oppure vai su 'Nuovo trasferimento' dal menu a sinistra." FontSize="12" Foreground="#475569" Margin="0,4,0,0" HorizontalAlignment="Center"/>
                         </StackPanel>
                     </Grid>
                 </Border>
 
-                <!-- Telemetria live + Grafico velocità -->
-                <Border Grid.Row="2" Background="#111827" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="10" Padding="14,11" Margin="0,0,0,10">
+                <!-- Card Telemetria Live + 3 KPI + Grafico velocità -->
+                <Border Grid.Row="3" Background="#101828" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="11" Padding="14,11" Margin="0,0,0,10">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="66"/>
+                            <RowDefinition Height="64"/>
                         </Grid.RowDefinitions>
 
-                        <Grid Grid.Row="0" Margin="0,0,0,6">
+                        <Grid Grid.Row="0" Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="DA" FontSize="10.5" FontWeight="Bold" Foreground="#64748B" Width="32" VerticalAlignment="Center"/>
+                                    <TextBlock Text="DA" FontSize="10.5" FontWeight="Bold" Foreground="#64748B" Width="28" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="TxtSelFrom" Text="Seleziona un trasferimento dalla coda" FontSize="12" Foreground="#E2E8F0" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
-                                    <TextBlock Text="A" FontSize="10.5" FontWeight="Bold" Foreground="#64748B" Width="32" VerticalAlignment="Center"/>
+                                    <TextBlock Text="A" FontSize="10.5" FontWeight="Bold" Foreground="#64748B" Width="28" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="TxtSelTo" Text="—" FontSize="12" Foreground="#38BDF8" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock x:Name="TxtSelSpaceAfter" Text="" FontSize="11.5" Foreground="#4ADE80" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtSelSpaceAfter" Text="" FontSize="11.5" Foreground="#4ADE80" Margin="10,0,0,0" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </StackPanel>
-                            <Border Grid.Column="1" Background="#0C1322" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="7" Padding="10,4" VerticalAlignment="Center">
-                                <TextBlock x:Name="TxtSelTechBadge" Text="Pronto" FontSize="11.5" Foreground="#94A3B8"/>
-                            </Border>
+
+                            <!-- 3 mini KPI moderni -->
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Border Background="#0A111F" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="8" Padding="10,5" Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <TextBlock Text="VELOCITÀ" FontSize="9.5" FontWeight="Bold" Foreground="#64748B"/>
+                                        <TextBlock x:Name="TxtKpiSpeed" Text="—" FontSize="13" FontWeight="Bold" Foreground="#38BDF8" FontFamily="Consolas"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Background="#0A111F" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="8" Padding="10,5" Margin="0,0,6,0">
+                                    <StackPanel>
+                                        <TextBlock Text="PICCO" FontSize="9.5" FontWeight="Bold" Foreground="#64748B"/>
+                                        <TextBlock x:Name="TxtLivePeak" Text="—" FontSize="13" FontWeight="Bold" Foreground="#E2E8F0" FontFamily="Consolas"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Background="#0A111F" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="8" Padding="10,5">
+                                    <StackPanel>
+                                        <TextBlock Text="MOTORE" FontSize="9.5" FontWeight="Bold" Foreground="#64748B"/>
+                                        <TextBlock x:Name="TxtSelTechBadge" Text="Pronto" FontSize="11.5" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
                         </Grid>
 
-                        <Grid Grid.Row="1" Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="TxtLiveHeadline" Grid.Column="0" Text="Pronto: aggiungi file o premi Avvia coda" FontSize="12.5" FontWeight="SemiBold" Foreground="#F8FAFC"/>
-                            <TextBlock x:Name="TxtLivePeak" Grid.Column="1" Text="Picco: —" FontSize="11.5" Foreground="#94A3B8" FontFamily="Consolas"/>
-                        </Grid>
+                        <TextBlock x:Name="TxtLiveHeadline" Grid.Row="1" Text="Pronto: aggiungi file o premi Avvia coda" FontSize="12.5" FontWeight="SemiBold" Foreground="#F8FAFC" Margin="0,0,0,6"/>
 
-                        <!-- Grafico area sfumata velocità in tempo reale -->
-                        <Border Grid.Row="2" Background="#0B1120" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="7" ClipToBounds="True">
+                        <Border Grid.Row="2" Background="#080D18" BorderBrush="#1B273B" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
                             <Grid>
                                 <Canvas x:Name="SpeedCanvas" ClipToBounds="True"/>
                                 <TextBlock x:Name="TxtGraphWatermark" Text="Grafico velocità in tempo reale (MB/s)" FontSize="11" Foreground="#334155"
@@ -498,20 +870,19 @@
                 </Border>
 
                 <!-- Pannello Master-Detail inferiore -->
-                <Border Grid.Row="3" Background="#111827" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="10" Padding="10" ClipToBounds="True">
+                <Border Grid.Row="4" Background="#101828" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="11" Padding="10" ClipToBounds="True">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-
                         <Grid Grid.Row="0" Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <Border Grid.Column="0" Background="#0C1322" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="8" Padding="2">
+                            <Border Grid.Column="0" Background="#0A111F" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="8" Padding="2">
                                 <StackPanel Orientation="Horizontal">
                                     <RadioButton x:Name="SubTabFiles" Style="{StaticResource SegmentRadio}" GroupName="DetailTabs" IsChecked="True" Content="File"/>
                                     <RadioButton x:Name="SubTabDetails" Style="{StaticResource SegmentRadio}" GroupName="DetailTabs" Content="Dettagli"/>
@@ -522,352 +893,232 @@
                             <TextBlock x:Name="TxtDetailMeta" Grid.Column="2" Text="" FontSize="11.5" Foreground="#64748B" VerticalAlignment="Center"/>
                         </Grid>
 
-                        <!-- Sub-vista FILE (stile gannet con micro-barre e checksum) -->
                         <ListView x:Name="LvFiles" Grid.Row="1" Background="Transparent" BorderThickness="0" Visibility="Visible">
                             <ListView.View>
                                 <GridView>
-                                    <GridViewColumn Header="FILE" Width="460" DisplayMemberBinding="{Binding RelPath}"/>
-                                    <GridViewColumn Header="DIM." Width="90" DisplayMemberBinding="{Binding SizeText}"/>
-                                    <GridViewColumn Header="STATO" Width="165">
+                                    <GridViewColumn Header="FILE" Width="390" DisplayMemberBinding="{Binding RelPath}"/>
+                                    <GridViewColumn Header="DIM." Width="85" DisplayMemberBinding="{Binding SizeText}"/>
+                                    <GridViewColumn Header="STATO" Width="162">
                                         <GridViewColumn.CellTemplate>
                                             <DataTemplate>
-                                                <Grid Width="148" Height="17">
-                                                    <Border Background="#0B1220" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="4" ClipToBounds="True">
+                                                <Grid Width="146" Height="18">
+                                                    <Border Background="#080D18" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="4" ClipToBounds="True">
                                                         <ProgressBar Value="{Binding ProgressPct, Mode=OneWay}" Minimum="0" Maximum="100"
                                                                      Background="Transparent" BorderThickness="0" Foreground="{Binding StatusBarColor}"/>
                                                     </Border>
-                                                    <TextBlock Text="{Binding ProgressText}" FontSize="10.5" FontWeight="SemiBold" Foreground="#E2E8F0"
+                                                    <TextBlock Text="{Binding ProgressText}" FontSize="10.5" FontWeight="SemiBold" Foreground="#F8FAFC"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 </Grid>
                                             </DataTemplate>
                                         </GridViewColumn.CellTemplate>
                                     </GridViewColumn>
-                                    <GridViewColumn Header="CHECKSUM" Width="220">
+                                    <GridViewColumn Header="CHECKSUM" Width="190">
                                         <GridViewColumn.CellTemplate>
                                             <DataTemplate>
                                                 <TextBlock Text="{Binding Checksum}" FontFamily="Consolas" FontSize="11" Foreground="#64748B" TextTrimming="CharacterEllipsis"/>
                                             </DataTemplate>
                                         </GridViewColumn.CellTemplate>
                                     </GridViewColumn>
-                                    <GridViewColumn Header="NOTA" Width="210" DisplayMemberBinding="{Binding Note}"/>
+                                    <GridViewColumn Header="NOTA" Width="175" DisplayMemberBinding="{Binding Note}"/>
                                 </GridView>
                             </ListView.View>
                         </ListView>
 
-                        <!-- Sub-vista DETTAGLI -->
                         <ScrollViewer x:Name="PanelDetails" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-                            <TextBlock x:Name="TxtJobDetails" FontSize="12.5" Foreground="#CBD5E1" TextWrapping="Wrap" Margin="6,4"/>
+                            <TextBlock x:Name="TxtJobDetails" FontSize="12.5" Foreground="#CBD5E1" TextWrapping="Wrap" Margin="6,4" LineHeight="20"/>
                         </ScrollViewer>
 
-                        <!-- Sub-vista AVVISI / ERRORI -->
                         <ListView x:Name="LvIssues" Grid.Row="1" Background="Transparent" BorderThickness="0" Visibility="Collapsed">
                             <ListView.View>
                                 <GridView>
-                                    <GridViewColumn Header="FILE" Width="460" DisplayMemberBinding="{Binding RelPath}"/>
-                                    <GridViewColumn Header="STATO" Width="130" DisplayMemberBinding="{Binding Status}"/>
-                                    <GridViewColumn Header="MOTIVO" Width="520" DisplayMemberBinding="{Binding Note}"/>
+                                    <GridViewColumn Header="FILE" Width="390" DisplayMemberBinding="{Binding RelPath}"/>
+                                    <GridViewColumn Header="STATO" Width="125" DisplayMemberBinding="{Binding Status}"/>
+                                    <GridViewColumn Header="MOTIVO" Width="460" DisplayMemberBinding="{Binding Note}"/>
                                 </GridView>
                             </ListView.View>
                         </ListView>
 
-                        <!-- Sub-vista LOG -->
                         <TextBox x:Name="TxtJobLog" Grid.Row="1" Visibility="Collapsed" IsReadOnly="True" AcceptsReturn="True"
                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                                 FontFamily="Consolas" FontSize="11.5" Background="#0B1120" BorderThickness="0"
+                                 FontFamily="Consolas" FontSize="11.5" Background="#080D18" BorderThickness="0"
                                  VerticalContentAlignment="Top" Padding="8"/>
                     </Grid>
                 </Border>
             </Grid>
 
-            <!-- ========== VISTA 2: NUOVO LAVORO ========== -->
-            <ScrollViewer x:Name="ViewNewJob" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="0,0,4,6">
-
-                    <!-- Card dischi collegati -->
-                    <Border Background="#111827" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,10">
-                        <StackPanel>
-                            <Grid Margin="0,0,0,8">
-                                <TextBlock Text="DISCHI COLLEGATI  (clicca un disco per usarlo come destinazione)" FontSize="11" FontWeight="Bold" Foreground="#64748B"/>
-                            </Grid>
-                            <WrapPanel x:Name="PanelDisks"/>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Origine e Destinazione -->
-                    <Border x:Name="DropZoneCard" Background="#111827" BorderBrush="#243247" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
-                        <StackPanel>
-                            <!-- ORIGINE -->
-                            <Grid Margin="0,0,0,10">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="118"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                    <TextBlock Text="ORIGINE" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
-                                    <TextBlock x:Name="TxtSourceSummary" Text="Trascina qui" FontSize="11" Foreground="#38BDF8"/>
-                                </StackPanel>
-                                <TextBox x:Name="TxtSource" Grid.Column="1" Margin="0,0,8,0" ToolTip="Trascina qui file o cartelle, oppure incolla un percorso"/>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                    <Button x:Name="BtnPickSrcFolder" Content="Cartella..." Margin="0,0,6,0"/>
-                                    <Button x:Name="BtnPickSrcFiles" Content="File..."/>
-                                </StackPanel>
-                            </Grid>
-
-                            <!-- DESTINAZIONE PRINCIPALE -->
-                            <Grid Margin="0,0,0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="118"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                    <TextBlock Text="DESTINAZIONE" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
-                                    <TextBlock x:Name="TxtDestSpace" Text="Liberi: —" FontSize="11" Foreground="#4ADE80"/>
-                                </StackPanel>
-                                <TextBox x:Name="TxtDest" Grid.Column="1" Margin="0,0,8,0" ToolTip="Scegli un disco sopra, un preferito sotto o un percorso \\server\cartella"/>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                    <Button x:Name="BtnPickDest" Style="{StaticResource BtnCyan}" Content="Scegli cartella..." Margin="0,0,6,0"/>
-                                    <Button x:Name="BtnAddExtraDest" Style="{StaticResource BtnGhost}" Content="+ 2ª destinazione" ToolTip="Copia su più dischi insieme leggendo la sorgente una sola volta"/>
-                                </StackPanel>
-                            </Grid>
-
-                            <!-- DESTINAZIONI EXTRA (Multi-destinazione fan-out) -->
-                            <Grid x:Name="RowExtraDests" Visibility="Collapsed" Margin="118,0,0,8">
-                                <WrapPanel x:Name="PanelExtraDests"/>
-                            </Grid>
-
-                            <!-- PREFERITI RAPIDI -->
-                            <Grid Margin="0,4,0,4">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="118"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="PREFERITI" FontSize="11" FontWeight="Bold" Foreground="#64748B" VerticalAlignment="Center"/>
-                                <WrapPanel x:Name="PanelFavorites" Grid.Column="1" VerticalAlignment="Center"/>
-                                <Button x:Name="BtnSaveFavorite" Grid.Column="2" Style="{StaticResource BtnGhost}" Content="+ Salva destinazione" ToolTip="Tasto destro su un preferito per rimuoverlo"/>
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Azione, Velocità e Verifica Hash -->
-                    <Border Background="#111827" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-
-                            <WrapPanel Grid.Row="0" Margin="0,0,0,10">
-                                <!-- Azione -->
-                                <StackPanel Margin="0,0,18,6">
-                                    <TextBlock Text="AZIONE" FontSize="10.5" FontWeight="Bold" Foreground="#64748B" Margin="2,0,0,4"/>
-                                    <Border Background="#0C1322" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="8" Padding="3">
-                                        <StackPanel Orientation="Horizontal">
-                                            <RadioButton x:Name="RbCopy" Style="{StaticResource SegmentRadio}" GroupName="OpMode" IsChecked="True" Content="COPIA"/>
-                                            <RadioButton x:Name="RbMove" Style="{StaticResource SegmentRadio}" GroupName="OpMode" Content="SPOSTA"/>
-                                        </StackPanel>
-                                    </Border>
-                                </StackPanel>
-
-                                <!-- Velocità -->
-                                <StackPanel Margin="0,0,18,6">
-                                    <TextBlock Text="PROFILO VELOCITÀ" FontSize="10.5" FontWeight="Bold" Foreground="#64748B" Margin="2,0,0,4"/>
-                                    <Border Background="#0C1322" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="8" Padding="3">
-                                        <StackPanel Orientation="Horizontal">
-                                            <RadioButton x:Name="RbGentle" Style="{StaticResource SegmentRadio}" GroupName="SpeedMode" Content="Delicata" ToolTip="Rallenta per non disturbare altri utenti su disco o rete"/>
-                                            <RadioButton x:Name="RbNormal" Style="{StaticResource SegmentRadio}" GroupName="SpeedMode" IsChecked="True" Content="Normale" ToolTip="1 flusso: ideale per video e file grandi"/>
-                                            <RadioButton x:Name="RbFast" Style="{StaticResource SegmentRadio}" GroupName="SpeedMode" Content="Veloce (4x)" ToolTip="4 flussi in parallelo: ideale per SSD e tanti file piccoli"/>
-                                            <RadioButton x:Name="RbDamaged" Style="{StaticResource SegmentRadio}" GroupName="SpeedMode" Content="Disco danneggiato" ToolTip="Solo COPIA: salta file illeggibili e li annota in danneggiati.txt"/>
-                                        </StackPanel>
-                                    </Border>
-                                </StackPanel>
-
-                                <!-- Algoritmo Hash -->
-                                <StackPanel Margin="0,0,0,6">
-                                    <TextBlock Text="IMPRONTA (HASH)" FontSize="10.5" FontWeight="Bold" Foreground="#64748B" Margin="2,0,0,4"/>
-                                    <Border Background="#0C1322" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="8" Padding="3">
-                                        <StackPanel Orientation="Horizontal">
-                                            <RadioButton x:Name="RbXxh64" Style="{StaticResource SegmentRadio}" GroupName="HashAlg" IsChecked="True" Content="XXH64 (veloce)"/>
-                                            <RadioButton x:Name="RbSha256" Style="{StaticResource SegmentRadio}" GroupName="HashAlg" Content="SHA-256"/>
-                                        </StackPanel>
-                                    </Border>
-                                </StackPanel>
-                            </WrapPanel>
-
-                            <WrapPanel Grid.Row="1">
-                                <CheckBox x:Name="ChkCreateSubfolder" Content="Crea sottocartella con il nome dell'origine" IsChecked="True" Margin="0,0,22,4"/>
-                                <CheckBox x:Name="ChkVerifyHash" Content="Verifica ogni file su disco prima di confermarlo (consigliato)" IsChecked="True" Margin="0,0,22,4"/>
-                                <CheckBox x:Name="ChkSaveChecksums" Content="Salva elenco checksum nella destinazione" Margin="0,0,0,4"/>
-                            </WrapPanel>
-                        </Grid>
-                    </Border>
-
-                    <!-- Cassetto Opzioni Avanzate (compatto) -->
-                    <Border Background="#111827" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,0,0,12">
-                        <Expander x:Name="ExpAdvanced" Foreground="#CBD5E1" Header="Opzioni avanzate (Esclusioni, Server di rete, Notifica telefono ntfy, Menu Windows)">
-                            <StackPanel Margin="4,10,4,4">
-                                <Grid Margin="0,0,0,10">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="150"/>
-                                        <ColumnDefinition Width="340"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Escludi file/cartelle:" Foreground="#94A3B8" VerticalAlignment="Center"/>
-                                    <TextBox x:Name="TxtEscludi" Grid.Column="1" ToolTip="Nomi separati da ; (es. *.tmp; node_modules; Thumbs.db)"/>
-                                    <TextBlock Grid.Column="2" Text="es. *.tmp; node_modules; Thumbs.db  (riparte vuoto a ogni avvio)" FontSize="11.5" Foreground="#64748B" VerticalAlignment="Center" Margin="10,0,0,0"/>
-                                </Grid>
-
-                                <Grid Margin="0,0,0,10">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="150"/>
-                                        <ColumnDefinition Width="260"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Server di rete (SMB):" Foreground="#94A3B8" VerticalAlignment="Center"/>
-                                    <TextBox x:Name="TxtServer" Grid.Column="1" ToolTip="Indirizzo o nome del NAS / PC (es. 192.168.1.50 oppure NAS)"/>
-                                    <Button x:Name="BtnServer" Grid.Column="2" Content="Apri / Collega" Margin="8,0,0,0"/>
-                                    <TextBlock Grid.Column="3" Text="Se serve la password la chiede Windows" FontSize="11.5" Foreground="#64748B" VerticalAlignment="Center" Margin="10,0,0,0"/>
-                                </Grid>
-
-                                <Grid Margin="0,0,0,10">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="150"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="240"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Notifica telefono:" Foreground="#94A3B8" VerticalAlignment="Center"/>
-                                    <CheckBox x:Name="ChkNtfy" Grid.Column="1" Content="Invia via ntfy" Margin="0,0,12,0"/>
-                                    <TextBox x:Name="TxtNtfyTopic" Grid.Column="2" ToolTip="Nome del topic ntfy.sh (invia solo numeri, mai nomi di file)"/>
-                                    <TextBlock Grid.Column="3" Text="Invia solo numeri, mai nomi di file" FontSize="11.5" Foreground="#64748B" VerticalAlignment="Center" Margin="10,0,0,0"/>
-                                </Grid>
-
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Menu di Windows:" Foreground="#94A3B8" Width="150" VerticalAlignment="Center"/>
-                                    <Button x:Name="BtnToggleSendTo" Style="{StaticResource BtnGhost}" Content="Aggiungi a 'Invia a' di Esplora File"/>
-                                    <TextBlock x:Name="TxtSendToStatus" Text="" FontSize="11.5" Foreground="#64748B" VerticalAlignment="Center" Margin="10,0,0,0"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </Expander>
-                    </Border>
-
-                    <!-- Azioni di conferma -->
-                    <Grid>
+            <!-- ========== VISTA 3: DISCHI E RETE ========== -->
+            <ScrollViewer x:Name="ViewDisks" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="0,0,6,6">
+                    <Grid Margin="0,0,0,14">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="TxtNewJobHint" Grid.Column="0" Text="Prima di copiare o spostare vedrai sempre il Riepilogo con spazio e conflitti." FontSize="12" Foreground="#64748B" VerticalAlignment="Center"/>
-                        <Button x:Name="BtnAddToQueue" Grid.Column="1" Content="+ Aggiungi alla coda" Margin="0,0,10,0" Padding="16,9"/>
-                        <Button x:Name="BtnRunNow" Grid.Column="2" Style="{StaticResource BtnPrimary}" Content="▶ Avvia subito" Padding="20,9"/>
+                        <StackPanel>
+                            <TextBlock Text="Dischi e Rete" FontSize="20" FontWeight="Bold" Foreground="#F8FAFC"/>
+                            <TextBlock Text="Panoramica di tutti i dischi collegati al PC e collegamento rapido al tuo NAS o server di rete." FontSize="12.5" Foreground="#64748B" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <Button x:Name="BtnRefreshDisksPage" Grid.Column="1" Style="{StaticResource BtnCyan}" Content="↻ Aggiorna dischi" VerticalAlignment="Center"/>
                     </Grid>
+
+                    <WrapPanel x:Name="PanelDiskCardsBig" Margin="0,0,0,14"/>
+
+                    <!-- Card NAS / Server di rete -->
+                    <Border Background="#101828" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                        <StackPanel>
+                            <TextBlock Text="CONNETTI SERVER DI RETE / NAS (SMB)" FontSize="11" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,6"/>
+                            <TextBlock Text="Scrivi il nome o l'indirizzo IP di un NAS o di un altro PC in rete (es. NAS oppure 192.168.1.50). Se serve una password la chiede direttamente Windows in modo sicuro." FontSize="12" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="300"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="TxtServer" Grid.Column="0" Margin="0,0,8,0"/>
+                                <Button x:Name="BtnServer" Grid.Column="1" Style="{StaticResource BtnCyan}" Content="Apri in Esplora File" Margin="0,0,8,0"/>
+                                <Button x:Name="BtnServerAsDest" Grid.Column="2" Content="Usa come Destinazione"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- ========== VISTA 3: VERIFICA CHECKSUM ========== -->
+            <!-- ========== VISTA 4: VERIFICA FILE ========== -->
             <Grid x:Name="ViewVerify" Visibility="Collapsed">
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" Background="#111827" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
+                <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                    <TextBlock Text="Verifica integrità file" FontSize="20" FontWeight="Bold" Foreground="#F8FAFC"/>
+                    <TextBlock Text="Controlla una cartella rispetto a un elenco checksum (.xxh64 / .sha256) salvato in passato, oppure creane uno nuovo." FontSize="12.5" Foreground="#64748B" Margin="0,2,0,0"/>
+                </StackPanel>
+
+                <Border Grid.Row="1" Background="#101828" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="12" Padding="16,14" Margin="0,0,0,10">
                     <StackPanel>
-                        <TextBlock Text="VERIFICA INTEGRITÀ ARCHIVI  (elenchi .xxh64 / .sha256)" FontSize="11.5" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,10"/>
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="140"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="File elenco checksum:" Foreground="#94A3B8" VerticalAlignment="Center"/>
-                            <TextBox x:Name="TxtVerifyManifest" Grid.Column="1" Margin="0,0,8,0" ToolTip="Scegli un file .xxh64 o .sha256 salvato in precedenza"/>
-                            <Button x:Name="BtnPickManifest" Grid.Column="2" Content="Scegli file..."/>
-                        </Grid>
                         <Grid Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="140"/>
+                                <ColumnDefinition Width="150"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Cartella da controllare:" Foreground="#94A3B8" VerticalAlignment="Center"/>
-                            <TextBox x:Name="TxtVerifyFolder" Grid.Column="1" Margin="0,0,8,0" ToolTip="Lascia uguale alla cartella del file checksum, oppure scegli una cartella da cui generare un nuovo elenco"/>
+                            <TextBlock Text="Elenco checksum:" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                            <TextBox x:Name="TxtVerifyManifest" Grid.Column="1" Margin="0,0,8,0"/>
+                            <Button x:Name="BtnPickManifest" Grid.Column="2" Content="Scegli file..."/>
+                        </Grid>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Cartella archivio:" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                            <TextBox x:Name="TxtVerifyFolder" Grid.Column="1" Margin="0,0,8,0"/>
                             <Button x:Name="BtnPickVerifyFolder" Grid.Column="2" Content="Scegli cartella..."/>
                         </Grid>
                         <StackPanel Orientation="Horizontal">
                             <Button x:Name="BtnRunVerify" Style="{StaticResource BtnCyan}" Content="Verifica elenco" Margin="0,0,8,0" Padding="16,7"/>
-                            <Button x:Name="BtnGenXxh" Content="Genera .xxh64 della cartella" Margin="0,0,8,0"/>
-                            <Button x:Name="BtnGenSha" Content="Genera .sha256 della cartella" Margin="0,0,8,0"/>
+                            <Button x:Name="BtnGenXxh" Content="Genera .xxh64" Margin="0,0,8,0"/>
+                            <Button x:Name="BtnGenSha" Content="Genera .sha256" Margin="0,0,8,0"/>
                             <Button x:Name="BtnCancelVerify" Style="{StaticResource BtnDanger}" Content="Interrompi" IsEnabled="False"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>
 
-                <Border Grid.Row="1" Background="#111827" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,10">
+                <Border Grid.Row="2" Background="#101828" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="9" Padding="12,9" Margin="0,0,0,10">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="220"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="TxtVerifyStatus" Text="Scegli un elenco checksum da controllare oppure una cartella per creare le impronte." Foreground="#CBD5E1" VerticalAlignment="Center"/>
-                        <Border Grid.Column="1" Background="#0B1120" CornerRadius="5" Height="10" ClipToBounds="True" VerticalAlignment="Center">
+                        <TextBlock x:Name="TxtVerifyStatus" Text="Scegli un file elenco oppure una cartella." Foreground="#CBD5E1" VerticalAlignment="Center"/>
+                        <Border Grid.Column="1" Background="#080D18" CornerRadius="5" Height="9" ClipToBounds="True" VerticalAlignment="Center">
                             <ProgressBar x:Name="PbVerify" Minimum="0" Maximum="100" Value="0" Background="Transparent" BorderThickness="0" Foreground="#38BDF8"/>
                         </Border>
                     </Grid>
                 </Border>
 
-                <Border Grid.Row="2" Background="#111827" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+                <Border Grid.Row="3" Background="#101828" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="11" ClipToBounds="True">
                     <ListView x:Name="LvVerify" Background="Transparent" BorderThickness="0">
                         <ListView.View>
                             <GridView>
                                 <GridViewColumn Header="ESITO" Width="115" DisplayMemberBinding="{Binding Status}"/>
-                                <GridViewColumn Header="FILE" Width="460" DisplayMemberBinding="{Binding RelPath}"/>
-                                <GridViewColumn Header="IMPRONTA CALCOLATA" Width="280">
+                                <GridViewColumn Header="FILE" Width="400" DisplayMemberBinding="{Binding RelPath}"/>
+                                <GridViewColumn Header="IMPRONTA" Width="240">
                                     <GridViewColumn.CellTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding ActualHash}" FontFamily="Consolas" FontSize="11" Foreground="#94A3B8" TextTrimming="CharacterEllipsis"/>
                                         </DataTemplate>
                                     </GridViewColumn.CellTemplate>
                                 </GridViewColumn>
-                                <GridViewColumn Header="NOTA" Width="280" DisplayMemberBinding="{Binding Note}"/>
+                                <GridViewColumn Header="NOTA" Width="240" DisplayMemberBinding="{Binding Note}"/>
                             </GridView>
                         </ListView.View>
                     </ListView>
                 </Border>
             </Grid>
+
+            <!-- ========== VISTA 5: IMPOSTAZIONI ========== -->
+            <ScrollViewer x:Name="ViewSettings" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="0,0,6,6">
+                    <StackPanel Margin="0,0,0,14">
+                        <TextBlock Text="Impostazioni" FontSize="20" FontWeight="Bold" Foreground="#F8FAFC"/>
+                        <TextBlock Text="Tutte le preferenze vengono salvate solo sul tuo PC in config.json." FontSize="12.5" Foreground="#64748B" Margin="0,2,0,0"/>
+                    </StackPanel>
+
+                    <!-- Card 1: Comportamento e sicurezza -->
+                    <Border Background="#101828" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="12" Padding="16,14" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="SICUREZZA E CHIUSURA" FontSize="11" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,10"/>
+                            <CheckBox x:Name="ChkConfirmClose" Content="Chiedi sempre conferma quando clicco la X per chiudere (evita chiusure per sbaglio)" IsChecked="True" Margin="0,0,0,10"/>
+                            <CheckBox x:Name="ChkKeepAwake" Content="Impedisci la sospensione del PC durante i trasferimenti" IsChecked="True" Margin="0,0,0,10"/>
+                            <CheckBox x:Name="ChkSound" Content="Riproduci un suono quando la coda è completata" IsChecked="True"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Card 2: Azione a fine coda -->
+                    <Border Background="#101828" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="12" Padding="16,14" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="AL TERMINE DELLA CODA" FontSize="11" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,6"/>
+                            <TextBlock Text="Scegli cosa fare automaticamente quando tutti i lavori in coda finiscono senza errori (con 60 secondi di conto alla rovescia annullabile)." FontSize="12" Foreground="#94A3B8" Margin="0,0,0,10" TextWrapping="Wrap"/>
+                            <Border Background="#0A111F" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="9" Padding="3" HorizontalAlignment="Left">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="RbAfterNone" Style="{StaticResource SegmentRadio}" GroupName="AfterAction" IsChecked="True" Content="Non fare nulla"/>
+                                    <RadioButton x:Name="RbAfterSleep" Style="{StaticResource SegmentRadio}" GroupName="AfterAction" Content="Sospendi PC"/>
+                                    <RadioButton x:Name="RbAfterShutdown" Style="{StaticResource SegmentRadio}" GroupName="AfterAction" Content="Spegni PC"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Card 3: Notifica telefono ntfy + Menu Windows -->
+                    <Border Background="#101828" BorderBrush="#1C2A40" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                        <StackPanel>
+                            <TextBlock Text="NOTIFICHE E INTEGRAZIONE WINDOWS" FontSize="11" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,10"/>
+
+                            <Grid Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="260"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <CheckBox x:Name="ChkNtfy" Content="Notifica sul telefono (ntfy.sh):" Margin="0,0,12,0"/>
+                                <TextBox x:Name="TxtNtfyTopic" Grid.Column="1" ToolTip="Nome del topic ntfy.sh"/>
+                                <TextBlock Grid.Column="2" Text="Invia solo conteggi numerici, mai nomi di file o percorsi." FontSize="11.5" Foreground="#64748B" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="BtnToggleSendTo" Style="{StaticResource BtnCyan}" Content="Aggiungi a 'Invia a' di Esplora File"/>
+                                <TextBlock x:Name="TxtSendToStatus" Text="" FontSize="12" Foreground="#94A3B8" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
         </Grid>
-
-        <!-- ==================== FOOTER COMPATTO ==================== -->
-        <Border Grid.Row="2" Background="#111827" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="9" Padding="12,7" Margin="0,10,0,0">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <CheckBox x:Name="ChkKeepAwake" Content="Tieni sveglio PC" IsChecked="True" Margin="0,0,14,0"/>
-                    <CheckBox x:Name="ChkSound" Content="Suono a fine coda" IsChecked="True" Margin="0,0,14,0"/>
-                    <TextBlock Text="Al termine:" Foreground="#94A3B8" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <ComboBox x:Name="CmbAfter" Width="148" SelectedIndex="0">
-                        <ComboBoxItem Content="Non fare nulla"/>
-                        <ComboBoxItem Content="Sospendi PC"/>
-                        <ComboBoxItem Content="Spegni PC"/>
-                    </ComboBox>
-                </StackPanel>
-
-                <TextBlock x:Name="TxtFooterStatus" Grid.Column="1" Text="" FontSize="11.5" Foreground="#64748B" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,0"/>
-
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="BtnOpenLogs" Style="{StaticResource BtnGhost}" Content="Apri cartella Log" Padding="10,4"/>
-                </StackPanel>
-            </Grid>
-        </Border>
     </Grid>
 </Window>

@@ -642,17 +642,53 @@ namespace TrasferisciOvunque
                     }
                 }
 
+                // Se multi-destinazione, salta le singole destinazioni dove il file finale e' gia' identico (stessa dim + data)
+                List<string> activeDests = new List<string>();
+                for (int d = 0; d < dests.Count; d++)
+                {
+                    string fLong = NativeStorage.LongPath(finalPaths[d]);
+                    if (dests.Count > 1 && File.Exists(fLong))
+                    {
+                        FileInfo dfi = new FileInfo(fLong);
+                        if (dfi.Length == entry.Len && NativeStorage.DateMatches(dfi.LastWriteTimeUtc, entry.Mt))
+                            continue;
+                    }
+                    activeDests.Add(dests[d]);
+                }
+
+                if (activeDests.Count == 0)
+                {
+                    entry.Ok = true;
+                    entry.Nota = null;
+                    notify(entry.Len, "Già presente", "", "");
+                    return;
+                }
+
+                if (activeDests.Count != dests.Count)
+                {
+                    finalPaths = new string[activeDests.Count];
+                    partPaths = new string[activeDests.Count];
+                    metaPaths = new string[activeDests.Count];
+                    outStreams = new FileStream[activeDests.Count];
+                    for (int d = 0; d < activeDests.Count; d++)
+                    {
+                        finalPaths[d] = NativeStorage.CombinePath(activeDests[d], entry.Rel);
+                        partPaths[d] = NativeStorage.GetPartFilePath(finalPaths[d]);
+                        metaPaths[d] = NativeStorage.GetResumeMetaPath(finalPaths[d]);
+                    }
+                }
+
                 FileAttributes srcAttr = srcInfo.Attributes;
                 DateTime srcCreated = srcInfo.CreationTimeUtc;
                 string metaContent = entry.Len + "|" + entry.Mt.Ticks + "|" + HashFactory.Label(job.HashMode);
 
-                // Controlla se si può riprendere da un .trasf.part valido (per tutte le destinazioni allineate)
+                // Controlla se si può riprendere da un .trasf.part valido (per tutte le destinazioni attive allineate)
                 long resumeOffset = 0;
                 if (entry.Len > 0)
                 {
                     bool canResumeAll = true;
                     long commonPartLen = -1;
-                    for (int d = 0; d < dests.Count; d++)
+                    for (int d = 0; d < activeDests.Count; d++)
                     {
                         long pLen;
                         if (!NativeStorage.HasValidResumePart(finalPaths[d], entry.Len, entry.Mt, out pLen))
@@ -671,111 +707,117 @@ namespace TrasferisciOvunque
                 byte[] buf = new byte[chunkSize];
                 long copiedForFile = 0;
 
-                using (IStreamingHasher srcHasher = HashFactory.Create(job.HashMode))
                 using (FileStream srcStream = new FileStream(srcLong, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 65536, FileOptions.SequentialScan))
                 {
-                    // Se abbiamo un .trasf.part riprendibile, controlliamo i byte già scritti e alimentiamo l'hasher sorgente!
-                    if (resumeOffset > 0)
+                    IStreamingHasher srcHasher = HashFactory.Create(job.HashMode);
+                    try
                     {
-                        bool prefixOk = VerifyExistingPrefixAndFeedHash(srcStream, partPaths, resumeOffset, srcHasher, buf);
-                        if (prefixOk)
-                        {
-                            copiedForFile = resumeOffset;
-                            Interlocked.Add(ref _bytesDone, resumeOffset);
-                            Interlocked.Add(ref _bytesResumed, resumeOffset);
-                            notify(copiedForFile, "Ripreso", "", "Ripreso da " + NativeStorage.FormatSize(resumeOffset));
-                        }
-                        else
-                        {
-                            resumeOffset = 0;
-                            srcStream.Seek(0, SeekOrigin.Begin);
-                            // Ricrea l'hasher pulito ripartendo da 0
-                            CopyFromScratch(entry, job, srcStream, finalPaths, partPaths, metaPaths, metaContent, srcAttr, srcCreated, overwrite, verify, chunkSize, gentleDelayMs, notify, errState);
-                            return;
-                        }
-                    }
-
-                    // Apri gli stream destinazione (.trasf.part)
-                    for (int d = 0; d < dests.Count; d++)
-                    {
-                        string partLong = NativeStorage.LongPath(partPaths[d]);
-                        string metaLong = NativeStorage.LongPath(metaPaths[d]);
-                        string parent = Path.GetDirectoryName(partPaths[d]);
-                        if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(NativeStorage.LongPath(parent));
-
+                        // Se abbiamo un .trasf.part riprendibile, controlliamo i byte già scritti e alimentiamo l'hasher sorgente!
                         if (resumeOffset > 0)
                         {
-                            outStreams[d] = new FileStream(partLong, FileMode.Open, FileAccess.Write, FileShare.None, 65536);
-                            outStreams[d].Seek(resumeOffset, SeekOrigin.Begin);
-                        }
-                        else
-                        {
-                            TryDeleteFile(partLong);
-                            File.WriteAllText(metaLong, metaContent, Encoding.UTF8);
-                            outStreams[d] = new FileStream(partLong, FileMode.Create, FileAccess.Write, FileShare.None, 65536);
-                        }
-                    }
-
-                    // Loop di copia a blocchi (1 lettura sorgente → N destinazioni + hash al volo)
-                    while (copiedForFile < entry.Len)
-                    {
-                        if (_cancelRequested) break;
-                        _pauseGate.Wait();
-                        if (_cancelRequested) break;
-
-                        int n = srcStream.Read(buf, 0, buf.Length);
-                        if (n <= 0) break;
-
-                        srcHasher.Update(buf, 0, n);
-                        for (int d = 0; d < dests.Count; d++) outStreams[d].Write(buf, 0, n);
-
-                        copiedForFile += n;
-                        Interlocked.Add(ref _bytesDone, n);
-                        notify(copiedForFile, "In copia", "", "");
-                        if (gentleDelayMs > 0) Thread.Sleep(gentleDelayMs);
-                    }
-
-                    for (int d = 0; d < dests.Count; d++)
-                    {
-                        if (outStreams[d] != null)
-                        {
-                            outStreams[d].Flush(true);
-                            outStreams[d].Dispose();
-                            outStreams[d] = null;
-                        }
-                    }
-
-                    if (_cancelRequested)
-                    {
-                        // Se file piccolo, pulisci; se grande, tieni .trasf.part per riprendere!
-                        if (entry.Len < 262144 || copiedForFile == 0)
-                        {
-                            for (int d = 0; d < dests.Count; d++)
+                            bool prefixOk = VerifyExistingPrefixAndFeedHash(srcStream, partPaths, resumeOffset, srcHasher, buf);
+                            if (prefixOk)
                             {
-                                TryDeleteFile(NativeStorage.LongPath(partPaths[d]));
-                                TryDeleteFile(NativeStorage.LongPath(metaPaths[d]));
+                                copiedForFile = resumeOffset;
+                                Interlocked.Add(ref _bytesDone, resumeOffset);
+                                Interlocked.Add(ref _bytesResumed, resumeOffset);
+                                notify(copiedForFile, "Ripreso", "", "Ripreso da " + NativeStorage.FormatSize(resumeOffset));
+                            }
+                            else
+                            {
+                                // Prefisso alterato: azzera hasher e riparti pulito da 0 senza duplicare il codice
+                                resumeOffset = 0;
+                                srcStream.Seek(0, SeekOrigin.Begin);
+                                srcHasher.Dispose();
+                                srcHasher = HashFactory.Create(job.HashMode);
                             }
                         }
-                        notify(copiedForFile, "Interrotto", "", "Pronto per ripresa");
-                        return;
-                    }
 
-                    if (copiedForFile != entry.Len)
+                        // Apri gli stream destinazione (.trasf.part)
+                        for (int d = 0; d < activeDests.Count; d++)
+                        {
+                            string partLong = NativeStorage.LongPath(partPaths[d]);
+                            string metaLong = NativeStorage.LongPath(metaPaths[d]);
+                            string parent = Path.GetDirectoryName(partPaths[d]);
+                            if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(NativeStorage.LongPath(parent));
+
+                            if (resumeOffset > 0)
+                            {
+                                outStreams[d] = new FileStream(partLong, FileMode.Open, FileAccess.Write, FileShare.None, 65536);
+                                outStreams[d].Seek(resumeOffset, SeekOrigin.Begin);
+                            }
+                            else
+                            {
+                                TryDeleteFile(partLong);
+                                File.WriteAllText(metaLong, metaContent, Encoding.UTF8);
+                                outStreams[d] = new FileStream(partLong, FileMode.Create, FileAccess.Write, FileShare.None, 65536);
+                            }
+                        }
+
+                        // Loop di copia a blocchi (1 lettura sorgente → N destinazioni + hash al volo)
+                        while (copiedForFile < entry.Len)
+                        {
+                            if (_cancelRequested) break;
+                            _pauseGate.Wait();
+                            if (_cancelRequested) break;
+
+                            int n = srcStream.Read(buf, 0, buf.Length);
+                            if (n <= 0) break;
+
+                            srcHasher.Update(buf, 0, n);
+                            for (int d = 0; d < activeDests.Count; d++) outStreams[d].Write(buf, 0, n);
+
+                            copiedForFile += n;
+                            Interlocked.Add(ref _bytesDone, n);
+                            notify(copiedForFile, "In copia", "", "");
+                            if (gentleDelayMs > 0) Thread.Sleep(gentleDelayMs);
+                        }
+
+                        for (int d = 0; d < activeDests.Count; d++)
+                        {
+                            if (outStreams[d] != null)
+                            {
+                                outStreams[d].Flush(true);
+                                outStreams[d].Dispose();
+                                outStreams[d] = null;
+                            }
+                        }
+
+                        if (_cancelRequested)
+                        {
+                            if (entry.Len < 262144 || copiedForFile == 0)
+                            {
+                                for (int d = 0; d < activeDests.Count; d++)
+                                {
+                                    TryDeleteFile(NativeStorage.LongPath(partPaths[d]));
+                                    TryDeleteFile(NativeStorage.LongPath(metaPaths[d]));
+                                }
+                            }
+                            notify(copiedForFile, "Interrotto", "", "Pronto per ripresa");
+                            return;
+                        }
+
+                        if (copiedForFile != entry.Len)
+                        {
+                            entry.Nota = "dimensione letta diversa dal previsto";
+                            CleanupParts(partPaths, metaPaths);
+                            notify(0, "Errore", "", entry.Nota);
+                            return;
+                        }
+
+                        srcHashHex = srcHasher.FinalizeHex();
+                    }
+                    finally
                     {
-                        entry.Nota = "dimensione letta diversa dal previsto";
-                        CleanupParts(partPaths, metaPaths);
-                        notify(0, "Errore", "", entry.Nota);
-                        return;
+                        if (srcHasher != null) srcHasher.Dispose();
                     }
-
-                    srcHashHex = srcHasher.FinalizeHex();
                 }
 
                 FinalizeAndVerify(entry, job, srcFull, finalPaths, partPaths, metaPaths, srcAttr, srcCreated, overwrite, verify, srcHashHex, notify);
             }
             catch (Exception ex)
             {
-                for (int d = 0; d < dests.Count; d++)
+                for (int d = 0; d < outStreams.Length; d++)
                 {
                     if (outStreams[d] != null) { try { outStreams[d].Dispose(); } catch { } outStreams[d] = null; }
                 }
@@ -793,74 +835,6 @@ namespace TrasferisciOvunque
                 CleanupParts(partPaths, metaPaths);
                 entry.Nota = ex.Message;
                 notify(0, "Errore", "", entry.Nota);
-            }
-        }
-
-        private void CopyFromScratch(
-            PlanEntry entry,
-            TransferJob job,
-            FileStream srcStream,
-            string[] finalPaths,
-            string[] partPaths,
-            string[] metaPaths,
-            string metaContent,
-            FileAttributes srcAttr,
-            DateTime srcCreated,
-            bool overwrite,
-            bool verify,
-            int chunkSize,
-            int gentleDelayMs,
-            Action<long, string, string, string> notify,
-            volatile_holder errState)
-        {
-            string srcFull = NativeStorage.CombinePath(Path.GetDirectoryName(srcStream.Name), "");
-            // Ricava srcFull pulito senza prefisso \\?\
-            string cleanSrc = srcStream.Name;
-            if (cleanSrc.StartsWith(@"\\?\UNC\")) cleanSrc = @"\\" + cleanSrc.Substring(8);
-            else if (cleanSrc.StartsWith(@"\\?\")) cleanSrc = cleanSrc.Substring(4);
-
-            FileStream[] outs = new FileStream[partPaths.Length];
-            byte[] buf = new byte[chunkSize];
-            long copied = 0;
-            try
-            {
-                for (int d = 0; d < partPaths.Length; d++)
-                {
-                    string partLong = NativeStorage.LongPath(partPaths[d]);
-                    string metaLong = NativeStorage.LongPath(metaPaths[d]);
-                    TryDeleteFile(partLong);
-                    File.WriteAllText(metaLong, metaContent, Encoding.UTF8);
-                    outs[d] = new FileStream(partLong, FileMode.Create, FileAccess.Write, FileShare.None, 65536);
-                }
-
-                string srcHashHex;
-                using (IStreamingHasher hasher = HashFactory.Create(job.HashMode))
-                {
-                    while (copied < entry.Len)
-                    {
-                        if (_cancelRequested) break;
-                        _pauseGate.Wait();
-                        if (_cancelRequested) break;
-
-                        int n = srcStream.Read(buf, 0, buf.Length);
-                        if (n <= 0) break;
-                        hasher.Update(buf, 0, n);
-                        for (int d = 0; d < outs.Length; d++) outs[d].Write(buf, 0, n);
-                        copied += n;
-                        Interlocked.Add(ref _bytesDone, n);
-                        notify(copied, "In copia", "", "");
-                        if (gentleDelayMs > 0) Thread.Sleep(gentleDelayMs);
-                    }
-                    for (int d = 0; d < outs.Length; d++) { outs[d].Flush(true); outs[d].Dispose(); outs[d] = null; }
-                    if (_cancelRequested) return;
-                    srcHashHex = hasher.FinalizeHex();
-                }
-
-                FinalizeAndVerify(entry, job, cleanSrc, finalPaths, partPaths, metaPaths, srcAttr, srcCreated, overwrite, verify, srcHashHex, notify);
-            }
-            finally
-            {
-                for (int d = 0; d < outs.Length; d++) if (outs[d] != null) { try { outs[d].Dispose(); } catch { } }
             }
         }
 

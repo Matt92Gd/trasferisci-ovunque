@@ -526,6 +526,7 @@ namespace TrasferisciOvunque
         public bool CreateSubfolder { get; set; }
         public bool VerifyOnCopy { get; set; }
         public bool SaveChecksums { get; set; }
+        public bool ConfirmOnClose { get; set; }
         public string DefaultHashMode { get; set; }
         public List<FavoriteEntry> Favorites { get; set; }
 
@@ -538,6 +539,7 @@ namespace TrasferisciOvunque
             CreateSubfolder = true;
             VerifyOnCopy = true;
             SaveChecksums = false;
+            ConfirmOnClose = true;
             DefaultHashMode = "XXH64";
             Favorites = new List<FavoriteEntry>();
         }
@@ -571,6 +573,7 @@ namespace TrasferisciOvunque
                 c.CreateSubfolder = ReadBool(d, "CreateSubfolder", c.CreateSubfolder);
                 c.VerifyOnCopy = ReadBool(d, "VerifyOnCopy", c.VerifyOnCopy);
                 c.SaveChecksums = ReadBool(d, "SaveChecksums", c.SaveChecksums);
+                c.ConfirmOnClose = ReadBool(d, "ConfirmOnClose", c.ConfirmOnClose);
                 c.NtfyTopic = ReadString(d, "NtfyTopic", "");
                 c.DefaultHashMode = ReadString(d, "DefaultHashMode", "XXH64");
 
@@ -610,6 +613,7 @@ namespace TrasferisciOvunque
             d["CreateSubfolder"] = c.CreateSubfolder;
             d["VerifyOnCopy"] = c.VerifyOnCopy;
             d["SaveChecksums"] = c.SaveChecksums;
+            d["ConfirmOnClose"] = c.ConfirmOnClose;
             d["DefaultHashMode"] = c.DefaultHashMode ?? "XXH64";
 
             List<Dictionary<string, object>> favs = new List<Dictionary<string, object>>();

@@ -543,11 +543,19 @@ namespace TrasferisciOvunque
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(LongPath(dir)))
                 Directory.CreateDirectory(LongPath(dir));
             string tmp = path + ".tmp";
-            File.WriteAllText(LongPath(tmp), text, new UTF8Encoding(true));
-            if (File.Exists(LongPath(path)))
-                File.Replace(LongPath(tmp), LongPath(path), null);
-            else
-                File.Move(LongPath(tmp), LongPath(path));
+            string tmpLong = LongPath(tmp);
+            string dstLong = LongPath(path);
+            File.WriteAllText(tmpLong, text, new UTF8Encoding(true));
+            // MoveFileExW con MOVEFILE_REPLACE_EXISTING (1) | MOVEFILE_WRITE_THROUGH (8): atomico e compatibile \\?\ e SMB
+            if (!MoveFileExW(tmpLong, dstLong, 9u))
+            {
+                if (File.Exists(dstLong))
+                {
+                    File.SetAttributes(dstLong, FileAttributes.Normal);
+                    File.Delete(dstLong);
+                }
+                File.Move(tmpLong, dstLong);
+            }
         }
 
         public static bool IsSendToInstalled()

@@ -19,6 +19,7 @@ namespace TrasferisciOvunque
 {
     public sealed class MainWindowController
     {
+        private readonly bool _isDemoMode;
         private readonly Window _win;
         private readonly string _appDir;
         private readonly string _configPath;
@@ -32,8 +33,8 @@ namespace TrasferisciOvunque
         private readonly List<string> _extraDests = new List<string>();
         private readonly List<string> _pickedSourceFiles = new List<string>();
         private bool _sourceIsMultiFiles;
+        private bool _suppressSourceEdit;
 
-        private readonly bool _isDemoMode;
         private readonly TransferEngine _engine = new TransferEngine();
         private volatile bool _isRunning;
         private volatile bool _verifyCancel;
@@ -42,30 +43,58 @@ namespace TrasferisciOvunque
         private string _activeFilter = "ALL";
         private double _peakSpeedMBs;
 
-        // Controlli UI principali
-        private RadioButton _tabTransfers, _tabNewJob, _tabVerify;
-        private Grid _viewTransfers, _viewVerify;
-        private ScrollViewer _viewNewJob;
-        private TextBlock _txtDiskBadge, _txtSelFrom, _txtSelTo, _txtSelSpaceAfter, _txtSelTechBadge;
+        // Debounce asincrono per controllo spazio destinazione (evita blocchi UI su percorsi di rete)
+        private readonly DispatcherTimer _destSpaceTimer;
+        private int _destSpaceGen;
+
+        // Sidebar & viste
+        private RadioButton _navNew, _navTransfers, _navDisks, _navVerify, _navSettings;
+        private Grid _viewNewJob, _viewTransfers, _viewVerify;
+        private ScrollViewer _viewDisks, _viewSettings;
+        private Border _badgeQueueNav, _sideLiveCard, _dropVisualBox;
+        private TextBlock _txtDiskBadge, _txtQueueNavCount, _txtSideLiveTitle, _txtSideLiveSub;
+        private ProgressBar _pbSideLive;
+
+        // Controlli Nuovo trasferimento
+        private TextBlock _txtSourceSummary, _txtDestSpace;
+        private TextBox _txtSource, _txtDest, _txtEscludi;
+        private WrapPanel _panelQuickDisks, _panelFavorites, _panelExtraDests;
+        private Grid _rowExtraDests;
+        private Button _btnResetForm, _btnPickSrcFolder, _btnPickSrcFiles, _btnPickDest, _btnAddExtraDest, _btnSaveFavorite;
+        private Button _btnSimulateNew, _btnAddToQueue, _btnRunNow;
+        private RadioButton _rbCopy, _rbMove, _rbGentle, _rbNormal, _rbFast, _rbDamaged, _rbXxh64, _rbSha256;
+        private CheckBox _chkCreateSubfolder, _chkVerifyHash, _chkSaveChecksums;
+
+        // Controlli Trasferimenti
+        private TextBlock _txtSelFrom, _txtSelTo, _txtSelSpaceAfter, _txtSelTechBadge, _txtKpiSpeed;
         private TextBlock _txtLiveHeadline, _txtLivePeak, _txtGraphWatermark, _txtDetailMeta, _txtJobDetails;
-        private TextBlock _txtSourceSummary, _txtDestSpace, _txtSendToStatus, _txtVerifyStatus, _txtFooterStatus;
-        private Button _btnRefreshDisksTop, _btnGuide, _btnQuickNew, _btnStartQueue, _btnPauseResume, _btnCancelRun;
-        private Button _btnSimulate, _btnRemoveSelected, _btnClearDone, _btnPickSrcFolder, _btnPickSrcFiles;
-        private Button _btnPickDest, _btnAddExtraDest, _btnSaveFavorite, _btnServer, _btnToggleSendTo;
-        private Button _btnAddToQueue, _btnRunNow, _btnPickManifest, _btnPickVerifyFolder, _btnRunVerify, _btnGenXxh, _btnGenSha, _btnCancelVerify, _btnOpenLogs;
+        private Button _btnQuickNew, _btnStartQueue, _btnPauseResume, _btnCancelRun, _btnSimulate, _btnRemoveSelected, _btnClearDone;
         private RadioButton _fltAll, _fltActive, _fltAttention, _fltDone;
         private RadioButton _subTabFiles, _subTabDetails, _subTabIssues, _subTabLog;
-        private RadioButton _rbCopy, _rbMove, _rbGentle, _rbNormal, _rbFast, _rbDamaged, _rbXxh64, _rbSha256;
-        private CheckBox _chkCreateSubfolder, _chkVerifyHash, _chkSaveChecksums, _chkNtfy, _chkKeepAwake, _chkSound;
-        private ComboBox _cmbAfter;
-        private TextBox _txtSource, _txtDest, _txtEscludi, _txtServer, _txtNtfyTopic, _txtJobLog, _txtVerifyManifest, _txtVerifyFolder;
-        private ListView _lvQueue, _lvFiles, _lvIssues, _lvVerify;
+        private ListView _lvQueue, _lvFiles, _lvIssues;
         private ScrollViewer _panelDetails;
         private StackPanel _emptyQueueHint;
-        private WrapPanel _panelDisks, _panelExtraDests, _panelFavorites;
-        private Grid _rowExtraDests;
+        private TextBox _txtJobLog;
         private Canvas _speedCanvas;
+
+        // Controlli Dischi & Rete
+        private Button _btnRefreshDisksPage, _btnServer, _btnServerAsDest;
+        private WrapPanel _panelDiskCardsBig;
+        private TextBox _txtServer;
+
+        // Controlli Verifica file
+        private TextBox _txtVerifyManifest, _txtVerifyFolder;
+        private Button _btnPickManifest, _btnPickVerifyFolder, _btnRunVerify, _btnGenXxh, _btnGenSha, _btnCancelVerify;
+        private TextBlock _txtVerifyStatus;
         private ProgressBar _pbVerify;
+        private ListView _lvVerify;
+
+        // Controlli Impostazioni & Sidebar bottom
+        private CheckBox _chkConfirmClose, _chkKeepAwake, _chkSound, _chkNtfy;
+        private RadioButton _rbAfterNone, _rbAfterSleep, _rbAfterShutdown;
+        private TextBox _txtNtfyTopic;
+        private Button _btnToggleSendTo, _btnOpenLogs, _btnGuide;
+        private TextBlock _txtSendToStatus;
 
         public MainWindowController(Window win, string[] startupArgs, bool isDemoMode)
         {
@@ -78,9 +107,17 @@ namespace TrasferisciOvunque
             _damagedPath = Path.Combine(_appDir, "danneggiati.txt");
             _logsDir = Path.Combine(_appDir, "logs");
 
+            _destSpaceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(280) };
+            _destSpaceTimer.Tick += (s, e) =>
+            {
+                _destSpaceTimer.Stop();
+                UpdateDestSpaceAsync(_txtDest.Text);
+            };
+
             UiTheme.ApplyDarkTitle(_win);
             BindControls();
             WireEvents();
+
             if (!isDemoMode)
             {
                 LoadState();
@@ -91,6 +128,7 @@ namespace TrasferisciOvunque
             {
                 _cfg = AppConfig.CreateDefault();
             }
+
             UpdateFilterCounts();
             RefreshSendToStatus();
         }
@@ -104,65 +142,45 @@ namespace TrasferisciOvunque
 
         private void BindControls()
         {
-            _tabTransfers = Find<RadioButton>("TabTransfers");
-            _tabNewJob = Find<RadioButton>("TabNewJob");
-            _tabVerify = Find<RadioButton>("TabVerify");
-            _viewTransfers = Find<Grid>("ViewTransfers");
-            _viewNewJob = Find<ScrollViewer>("ViewNewJob");
-            _viewVerify = Find<Grid>("ViewVerify");
+            _navNew = Find<RadioButton>("NavNew");
+            _navTransfers = Find<RadioButton>("NavTransfers");
+            _navDisks = Find<RadioButton>("NavDisks");
+            _navVerify = Find<RadioButton>("NavVerify");
+            _navSettings = Find<RadioButton>("NavSettings");
 
+            _viewNewJob = Find<Grid>("ViewNewJob");
+            _viewTransfers = Find<Grid>("ViewTransfers");
+            _viewDisks = Find<ScrollViewer>("ViewDisks");
+            _viewVerify = Find<Grid>("ViewVerify");
+            _viewSettings = Find<ScrollViewer>("ViewSettings");
+
+            _badgeQueueNav = Find<Border>("BadgeQueueNav");
+            _sideLiveCard = Find<Border>("SideLiveCard");
+            _dropVisualBox = Find<Border>("DropVisualBox");
             _txtDiskBadge = Find<TextBlock>("TxtDiskBadge");
-            _txtSelFrom = Find<TextBlock>("TxtSelFrom");
-            _txtSelTo = Find<TextBlock>("TxtSelTo");
-            _txtSelSpaceAfter = Find<TextBlock>("TxtSelSpaceAfter");
-            _txtSelTechBadge = Find<TextBlock>("TxtSelTechBadge");
-            _txtLiveHeadline = Find<TextBlock>("TxtLiveHeadline");
-            _txtLivePeak = Find<TextBlock>("TxtLivePeak");
-            _txtGraphWatermark = Find<TextBlock>("TxtGraphWatermark");
-            _txtDetailMeta = Find<TextBlock>("TxtDetailMeta");
-            _txtJobDetails = Find<TextBlock>("TxtJobDetails");
+            _txtQueueNavCount = Find<TextBlock>("TxtQueueNavCount");
+            _txtSideLiveTitle = Find<TextBlock>("TxtSideLiveTitle");
+            _txtSideLiveSub = Find<TextBlock>("TxtSideLiveSub");
+            _pbSideLive = Find<ProgressBar>("PbSideLive");
+
             _txtSourceSummary = Find<TextBlock>("TxtSourceSummary");
             _txtDestSpace = Find<TextBlock>("TxtDestSpace");
-            _txtSendToStatus = Find<TextBlock>("TxtSendToStatus");
-            _txtVerifyStatus = Find<TextBlock>("TxtVerifyStatus");
-            _txtFooterStatus = Find<TextBlock>("TxtFooterStatus");
-
-            _btnRefreshDisksTop = Find<Button>("BtnRefreshDisksTop");
-            _btnGuide = Find<Button>("BtnGuide");
-            _btnQuickNew = Find<Button>("BtnQuickNew");
-            _btnStartQueue = Find<Button>("BtnStartQueue");
-            _btnPauseResume = Find<Button>("BtnPauseResume");
-            _btnCancelRun = Find<Button>("BtnCancelRun");
-            _btnSimulate = Find<Button>("BtnSimulate");
-            _btnRemoveSelected = Find<Button>("BtnRemoveSelected");
-            _btnClearDone = Find<Button>("BtnClearDone");
+            _txtSource = Find<TextBox>("TxtSource");
+            _txtDest = Find<TextBox>("TxtDest");
+            _txtEscludi = Find<TextBox>("TxtEscludi");
+            _panelQuickDisks = Find<WrapPanel>("PanelQuickDisks");
+            _panelFavorites = Find<WrapPanel>("PanelFavorites");
+            _panelExtraDests = Find<WrapPanel>("PanelExtraDests");
+            _rowExtraDests = Find<Grid>("RowExtraDests");
+            _btnResetForm = Find<Button>("BtnResetForm");
             _btnPickSrcFolder = Find<Button>("BtnPickSrcFolder");
             _btnPickSrcFiles = Find<Button>("BtnPickSrcFiles");
             _btnPickDest = Find<Button>("BtnPickDest");
             _btnAddExtraDest = Find<Button>("BtnAddExtraDest");
             _btnSaveFavorite = Find<Button>("BtnSaveFavorite");
-            _btnServer = Find<Button>("BtnServer");
-            _btnToggleSendTo = Find<Button>("BtnToggleSendTo");
+            _btnSimulateNew = Find<Button>("BtnSimulateNew");
             _btnAddToQueue = Find<Button>("BtnAddToQueue");
             _btnRunNow = Find<Button>("BtnRunNow");
-            _btnPickManifest = Find<Button>("BtnPickManifest");
-            _btnPickVerifyFolder = Find<Button>("BtnPickVerifyFolder");
-            _btnRunVerify = Find<Button>("BtnRunVerify");
-            _btnGenXxh = Find<Button>("BtnGenXxh");
-            _btnGenSha = Find<Button>("BtnGenSha");
-            _btnCancelVerify = Find<Button>("BtnCancelVerify");
-            _btnOpenLogs = Find<Button>("BtnOpenLogs");
-
-            _fltAll = Find<RadioButton>("FltAll");
-            _fltActive = Find<RadioButton>("FltActive");
-            _fltAttention = Find<RadioButton>("FltAttention");
-            _fltDone = Find<RadioButton>("FltDone");
-
-            _subTabFiles = Find<RadioButton>("SubTabFiles");
-            _subTabDetails = Find<RadioButton>("SubTabDetails");
-            _subTabIssues = Find<RadioButton>("SubTabIssues");
-            _subTabLog = Find<RadioButton>("SubTabLog");
-
             _rbCopy = Find<RadioButton>("RbCopy");
             _rbMove = Find<RadioButton>("RbMove");
             _rbGentle = Find<RadioButton>("RbGentle");
@@ -171,96 +189,118 @@ namespace TrasferisciOvunque
             _rbDamaged = Find<RadioButton>("RbDamaged");
             _rbXxh64 = Find<RadioButton>("RbXxh64");
             _rbSha256 = Find<RadioButton>("RbSha256");
-
             _chkCreateSubfolder = Find<CheckBox>("ChkCreateSubfolder");
             _chkVerifyHash = Find<CheckBox>("ChkVerifyHash");
             _chkSaveChecksums = Find<CheckBox>("ChkSaveChecksums");
-            _chkNtfy = Find<CheckBox>("ChkNtfy");
-            _chkKeepAwake = Find<CheckBox>("ChkKeepAwake");
-            _chkSound = Find<CheckBox>("ChkSound");
-            _cmbAfter = Find<ComboBox>("CmbAfter");
 
-            _txtSource = Find<TextBox>("TxtSource");
-            _txtDest = Find<TextBox>("TxtDest");
-            _txtEscludi = Find<TextBox>("TxtEscludi");
-            _txtServer = Find<TextBox>("TxtServer");
-            _txtNtfyTopic = Find<TextBox>("TxtNtfyTopic");
-            _txtJobLog = Find<TextBox>("TxtJobLog");
-            _txtVerifyManifest = Find<TextBox>("TxtVerifyManifest");
-            _txtVerifyFolder = Find<TextBox>("TxtVerifyFolder");
-
+            _txtSelFrom = Find<TextBlock>("TxtSelFrom");
+            _txtSelTo = Find<TextBlock>("TxtSelTo");
+            _txtSelSpaceAfter = Find<TextBlock>("TxtSelSpaceAfter");
+            _txtSelTechBadge = Find<TextBlock>("TxtSelTechBadge");
+            _txtKpiSpeed = Find<TextBlock>("TxtKpiSpeed");
+            _txtLiveHeadline = Find<TextBlock>("TxtLiveHeadline");
+            _txtLivePeak = Find<TextBlock>("TxtLivePeak");
+            _txtGraphWatermark = Find<TextBlock>("TxtGraphWatermark");
+            _txtDetailMeta = Find<TextBlock>("TxtDetailMeta");
+            _txtJobDetails = Find<TextBlock>("TxtJobDetails");
+            _btnQuickNew = Find<Button>("BtnQuickNew");
+            _btnStartQueue = Find<Button>("BtnStartQueue");
+            _btnPauseResume = Find<Button>("BtnPauseResume");
+            _btnCancelRun = Find<Button>("BtnCancelRun");
+            _btnSimulate = Find<Button>("BtnSimulate");
+            _btnRemoveSelected = Find<Button>("BtnRemoveSelected");
+            _btnClearDone = Find<Button>("BtnClearDone");
+            _fltAll = Find<RadioButton>("FltAll");
+            _fltActive = Find<RadioButton>("FltActive");
+            _fltAttention = Find<RadioButton>("FltAttention");
+            _fltDone = Find<RadioButton>("FltDone");
+            _subTabFiles = Find<RadioButton>("SubTabFiles");
+            _subTabDetails = Find<RadioButton>("SubTabDetails");
+            _subTabIssues = Find<RadioButton>("SubTabIssues");
+            _subTabLog = Find<RadioButton>("SubTabLog");
             _lvQueue = Find<ListView>("LvQueue");
             _lvFiles = Find<ListView>("LvFiles");
             _lvIssues = Find<ListView>("LvIssues");
-            _lvVerify = Find<ListView>("LvVerify");
             _panelDetails = Find<ScrollViewer>("PanelDetails");
             _emptyQueueHint = Find<StackPanel>("EmptyQueueHint");
-            _panelDisks = Find<WrapPanel>("PanelDisks");
-            _panelExtraDests = Find<WrapPanel>("PanelExtraDests");
-            _panelFavorites = Find<WrapPanel>("PanelFavorites");
-            _rowExtraDests = Find<Grid>("RowExtraDests");
+            _txtJobLog = Find<TextBox>("TxtJobLog");
             _speedCanvas = Find<Canvas>("SpeedCanvas");
+
+            _btnRefreshDisksPage = Find<Button>("BtnRefreshDisksPage");
+            _btnServer = Find<Button>("BtnServer");
+            _btnServerAsDest = Find<Button>("BtnServerAsDest");
+            _panelDiskCardsBig = Find<WrapPanel>("PanelDiskCardsBig");
+            _txtServer = Find<TextBox>("TxtServer");
+
+            _txtVerifyManifest = Find<TextBox>("TxtVerifyManifest");
+            _txtVerifyFolder = Find<TextBox>("TxtVerifyFolder");
+            _btnPickManifest = Find<Button>("BtnPickManifest");
+            _btnPickVerifyFolder = Find<Button>("BtnPickVerifyFolder");
+            _btnRunVerify = Find<Button>("BtnRunVerify");
+            _btnGenXxh = Find<Button>("BtnGenXxh");
+            _btnGenSha = Find<Button>("BtnGenSha");
+            _btnCancelVerify = Find<Button>("BtnCancelVerify");
+            _txtVerifyStatus = Find<TextBlock>("TxtVerifyStatus");
             _pbVerify = Find<ProgressBar>("PbVerify");
+            _lvVerify = Find<ListView>("LvVerify");
+
+            _chkConfirmClose = Find<CheckBox>("ChkConfirmClose");
+            _chkKeepAwake = Find<CheckBox>("ChkKeepAwake");
+            _chkSound = Find<CheckBox>("ChkSound");
+            _chkNtfy = Find<CheckBox>("ChkNtfy");
+            _rbAfterNone = Find<RadioButton>("RbAfterNone");
+            _rbAfterSleep = Find<RadioButton>("RbAfterSleep");
+            _rbAfterShutdown = Find<RadioButton>("RbAfterShutdown");
+            _txtNtfyTopic = Find<TextBox>("TxtNtfyTopic");
+            _btnToggleSendTo = Find<Button>("BtnToggleSendTo");
+            _btnOpenLogs = Find<Button>("BtnOpenLogs");
+            _btnGuide = Find<Button>("BtnGuide");
+            _txtSendToStatus = Find<TextBlock>("TxtSendToStatus");
 
             _lvQueue.ItemsSource = _queue;
         }
 
         private void WireEvents()
         {
-            // Navigazione principale
-            _tabTransfers.Checked += (s, e) => SwitchMainView("TRANSFERS");
-            _tabNewJob.Checked += (s, e) => SwitchMainView("NEW");
-            _tabVerify.Checked += (s, e) => SwitchMainView("VERIFY");
+            // Sidebar navigazione
+            _navNew.Checked += (s, e) => SwitchMainView("NEW");
+            _navTransfers.Checked += (s, e) => SwitchMainView("TRANSFERS");
+            _navDisks.Checked += (s, e) => SwitchMainView("DISKS");
+            _navVerify.Checked += (s, e) => SwitchMainView("VERIFY");
+            _navSettings.Checked += (s, e) => SwitchMainView("SETTINGS");
+            _sideLiveCard.MouseLeftButtonUp += (s, e) => { _navTransfers.IsChecked = true; };
 
-            _btnQuickNew.Click += (s, e) => { _tabNewJob.IsChecked = true; };
-            _btnRefreshDisksTop.Click += (s, e) => RefreshDisksAsync();
+            _btnQuickNew.Click += (s, e) => { _navNew.IsChecked = true; };
+            _btnRefreshDisksPage.Click += (s, e) => RefreshDisksAsync();
             _btnGuide.Click += (s, e) => Dialogs.ShowGuide(_win);
             _btnOpenLogs.Click += (s, e) => OpenLogsFolder();
 
-            // Drag & Drop ovunque nella finestra
+            // Drag & Drop globale con feedback visivo
             _win.PreviewDragOver += (s, e) =>
             {
                 if (e.Data.GetDataPresent(DataFormats.FileDrop))
                 {
                     e.Effects = DragDropEffects.Copy;
                     e.Handled = true;
+                    _dropVisualBox.BorderBrush = UiTheme.Brush("#38BDF8");
+                    _dropVisualBox.Background = UiTheme.Brush("#0F1F36");
                 }
             };
+            _win.PreviewDragLeave += (s, e) => ResetDropBoxVisual();
             _win.Drop += (s, e) =>
             {
+                ResetDropBoxVisual();
                 if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
                 string[] dropped = e.Data.GetData(DataFormats.FileDrop) as string[];
                 if (dropped != null && dropped.Length > 0)
                 {
                     HandleDroppedPaths(dropped);
-                    _tabNewJob.IsChecked = true;
+                    _navNew.IsChecked = true;
                 }
             };
 
-            // Filtri coda
-            _fltAll.Checked += (s, e) => SetQueueFilter("ALL");
-            _fltActive.Checked += (s, e) => SetQueueFilter("ACTIVE");
-            _fltAttention.Checked += (s, e) => SetQueueFilter("ATTENTION");
-            _fltDone.Checked += (s, e) => SetQueueFilter("DONE");
-
-            // Sub-tab Master-Detail
-            _subTabFiles.Checked += (s, e) => SwitchDetailView("FILES");
-            _subTabDetails.Checked += (s, e) => SwitchDetailView("DETAILS");
-            _subTabIssues.Checked += (s, e) => SwitchDetailView("ISSUES");
-            _subTabLog.Checked += (s, e) => SwitchDetailView("LOG");
-
-            _lvQueue.SelectionChanged += (s, e) => UpdateSelectedJobView();
-            _speedCanvas.SizeChanged += (s, e) => RedrawSpeedGraph();
-
-            // Azioni coda
-            _btnStartQueue.Click += (s, e) => StartQueueRun(false);
-            _btnSimulate.Click += (s, e) => StartQueueRun(true);
-            _btnPauseResume.Click += (s, e) => TogglePause();
-            _btnCancelRun.Click += (s, e) => CancelRun();
-            _btnRemoveSelected.Click += (s, e) => RemoveSelectedJob();
-            _btnClearDone.Click += (s, e) => ClearCompletedJobs();
-
-            // Nuovo lavoro
+            // Nuovo trasferimento
+            _btnResetForm.Click += (s, e) => ResetNewJobForm();
             _btnPickSrcFolder.Click += (s, e) =>
             {
                 string picked = Dialogs.ShowFolderBrowser(_win, _txtSource.Text, "Scegli cartella di origine", _disks);
@@ -270,11 +310,11 @@ namespace TrasferisciOvunque
             _btnPickDest.Click += (s, e) =>
             {
                 string picked = Dialogs.ShowFolderBrowser(_win, _txtDest.Text, "Scegli cartella di destinazione", _disks);
-                if (!string.IsNullOrEmpty(picked)) { _txtDest.Text = picked; UpdateDestSpaceLabel(); }
+                if (!string.IsNullOrEmpty(picked)) { _txtDest.Text = picked; }
             };
             _btnAddExtraDest.Click += (s, e) =>
             {
-                string picked = Dialogs.ShowFolderBrowser(_win, _txtDest.Text, "Aggiungi una destinazione extra (multi-copia)", _disks);
+                string picked = Dialogs.ShowFolderBrowser(_win, _txtDest.Text, "Aggiungi 2ª destinazione (multi-copia)", _disks);
                 if (!string.IsNullOrEmpty(picked))
                 {
                     if (!_extraDests.Contains(picked) && !string.Equals(picked, NativeStorage.CleanPath(_txtDest.Text), StringComparison.OrdinalIgnoreCase))
@@ -285,14 +325,22 @@ namespace TrasferisciOvunque
                 }
             };
             _btnSaveFavorite.Click += (s, e) => SaveCurrentFavorite();
-            _txtDest.TextChanged += (s, e) => UpdateDestSpaceLabel();
+
+            _txtDest.TextChanged += (s, e) =>
+            {
+                if (_isDemoMode) return;
+                _destSpaceTimer.Stop();
+                _destSpaceTimer.Start();
+            };
             _txtSource.TextChanged += (s, e) =>
             {
-                if (!_sourceIsMultiFiles)
-                    _txtSourceSummary.Text = string.IsNullOrWhiteSpace(_txtSource.Text) ? "Trascina qui" : "1 percorso";
+                if (_suppressSourceEdit) return;
+                _sourceIsMultiFiles = false;
+                _pickedSourceFiles.Clear();
+                _txtSourceSummary.Text = string.IsNullOrWhiteSpace(_txtSource.Text) ? "Nessun file scelto" : "1 percorso";
             };
 
-            // Vincoli sicurezza UI: MOVE forza verifica, DAMAGED forza COPIA
+            // Vincoli sicurezza UI
             _rbMove.Checked += (s, e) =>
             {
                 if (_rbDamaged.IsChecked == true) _rbNormal.IsChecked = true;
@@ -310,17 +358,48 @@ namespace TrasferisciOvunque
             _rbNormal.Checked += (s, e) => { _rbMove.IsEnabled = true; _btnAddExtraDest.IsEnabled = true; };
             _rbFast.Checked += (s, e) => { _rbMove.IsEnabled = true; _btnAddExtraDest.IsEnabled = true; };
 
-            _btnServer.Click += (s, e) => OpenNetworkServer();
-            _btnToggleSendTo.Click += (s, e) => ToggleSendTo();
-            _btnAddToQueue.Click += (s, e) => { if (AddFormToQueue()) { _tabTransfers.IsChecked = true; } };
+            _btnAddToQueue.Click += (s, e) => { if (AddFormToQueue()) { _navTransfers.IsChecked = true; } };
             _btnRunNow.Click += (s, e) =>
             {
                 if (AddFormToQueue())
                 {
-                    _tabTransfers.IsChecked = true;
+                    _navTransfers.IsChecked = true;
                     StartQueueRun(false);
                 }
             };
+            _btnSimulateNew.Click += (s, e) =>
+            {
+                if (AddFormToQueue())
+                {
+                    _navTransfers.IsChecked = true;
+                    StartQueueRun(true);
+                }
+            };
+
+            // Trasferimenti
+            _fltAll.Checked += (s, e) => SetQueueFilter("ALL");
+            _fltActive.Checked += (s, e) => SetQueueFilter("ACTIVE");
+            _fltAttention.Checked += (s, e) => SetQueueFilter("ATTENTION");
+            _fltDone.Checked += (s, e) => SetQueueFilter("DONE");
+
+            _subTabFiles.Checked += (s, e) => SwitchDetailView("FILES");
+            _subTabDetails.Checked += (s, e) => SwitchDetailView("DETAILS");
+            _subTabIssues.Checked += (s, e) => SwitchDetailView("ISSUES");
+            _subTabLog.Checked += (s, e) => SwitchDetailView("LOG");
+
+            _lvQueue.SelectionChanged += (s, e) => UpdateSelectedJobView();
+            _speedCanvas.SizeChanged += (s, e) => RedrawSpeedGraph();
+
+            _btnStartQueue.Click += (s, e) => StartQueueRun(false);
+            _btnSimulate.Click += (s, e) => StartQueueRun(true);
+            _btnPauseResume.Click += (s, e) => TogglePause();
+            _btnCancelRun.Click += (s, e) => CancelRun();
+            _btnRemoveSelected.Click += (s, e) => RemoveSelectedJob();
+            _btnClearDone.Click += (s, e) => ClearCompletedJobs();
+
+            // Dischi e Rete
+            _btnServer.Click += (s, e) => OpenNetworkServer();
+            _btnServerAsDest.Click += (s, e) => UseServerAsDest();
 
             // Verifica file
             _btnPickManifest.Click += (s, e) => PickManifestFile();
@@ -334,28 +413,91 @@ namespace TrasferisciOvunque
             _btnGenSha.Click += (s, e) => RunManifestGeneration(HashKind.Sha256);
             _btnCancelVerify.Click += (s, e) => { _verifyCancel = true; };
 
-            // Chiusura sicura
+            // Impostazioni
+            _btnToggleSendTo.Click += (s, e) => ToggleSendTo();
+
+            // Chiusura sicura con conferma (evita chiusure accidentali sulla X!)
             _win.Closing += (s, e) =>
             {
                 if (_isDemoMode) return;
+
                 if (_isRunning)
                 {
-                    MessageBoxResult r = MessageBox.Show(_win, "C'è un trasferimento in corso. Vuoi interromperlo e chiudere?\n(I file grandi riprenderanno da dove sono rimasti)", "Trasferimento attivo", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-                    if (r != MessageBoxResult.Yes) { e.Cancel = true; return; }
+                    bool ok = Dialogs.ShowConfirm(
+                        _win,
+                        "Trasferimento in corso",
+                        "C'è un trasferimento attivo proprio adesso.\nSe chiudi ora verrà interrotto (i file grandi già iniziati riprenderanno dal punto esatto alla prossima apertura).",
+                        "Interrompi e chiudi",
+                        "Continua il trasferimento",
+                        true);
+                    if (!ok) { e.Cancel = true; return; }
                     _engine.Cancel();
                 }
+                else if (_isVerifying)
+                {
+                    bool ok = Dialogs.ShowConfirm(
+                        _win,
+                        "Verifica in corso",
+                        "È in corso un controllo checksum. Vuoi interromperlo e chiudere?",
+                        "Interrompi e chiudi",
+                        "Continua la verifica",
+                        true);
+                    if (!ok) { e.Cancel = true; return; }
+                    _verifyCancel = true;
+                }
+                else if (_chkConfirmClose.IsChecked == true)
+                {
+                    int pending = CountPendingJobs();
+                    string extra = pending > 0
+                        ? string.Format("\n\nI {0} {1} in coda resteranno salvati per la prossima volta.", pending, pending == 1 ? "lavoro" : "lavori")
+                        : "";
+                    bool ok = Dialogs.ShowConfirm(
+                        _win,
+                        "Chiudere Trasferisci Ovunque?",
+                        "Vuoi davvero uscire dal programma?" + extra,
+                        "Chiudi",
+                        "Resta aperto",
+                        false);
+                    if (!ok) { e.Cancel = true; return; }
+                }
+
                 SaveCurrentConfig();
                 try { StatePersistence.SaveQueue(_queuePath, _queue); } catch { }
                 NativeStorage.SetKeepAwake(false);
             };
         }
 
+        private void ResetDropBoxVisual()
+        {
+            _dropVisualBox.BorderBrush = UiTheme.Brush("#253957");
+            _dropVisualBox.Background = UiTheme.Brush("#0A111F");
+        }
+
+        private void ResetNewJobForm()
+        {
+            _suppressSourceEdit = true;
+            _txtSource.Text = "";
+            _suppressSourceEdit = false;
+            _sourceIsMultiFiles = false;
+            _pickedSourceFiles.Clear();
+            _txtSourceSummary.Text = "Nessun file scelto";
+            _txtDest.Text = "";
+            _txtDestSpace.Text = "";
+            _extraDests.Clear();
+            RenderExtraDests();
+            _txtEscludi.Text = "";
+            _rbCopy.IsChecked = true;
+            _rbNormal.IsChecked = true;
+        }
+
         private void SwitchMainView(string which)
         {
-            if (_viewTransfers == null) return;
-            _viewTransfers.Visibility = which == "TRANSFERS" ? Visibility.Visible : Visibility.Collapsed;
+            if (_viewNewJob == null) return;
             _viewNewJob.Visibility = which == "NEW" ? Visibility.Visible : Visibility.Collapsed;
+            _viewTransfers.Visibility = which == "TRANSFERS" ? Visibility.Visible : Visibility.Collapsed;
+            _viewDisks.Visibility = which == "DISKS" ? Visibility.Visible : Visibility.Collapsed;
             _viewVerify.Visibility = which == "VERIFY" ? Visibility.Visible : Visibility.Collapsed;
+            _viewSettings.Visibility = which == "SETTINGS" ? Visibility.Visible : Visibility.Collapsed;
             if (which == "TRANSFERS") RedrawSpeedGraph();
         }
 
@@ -371,6 +513,7 @@ namespace TrasferisciOvunque
         private void LoadState()
         {
             _cfg = StatePersistence.LoadConfig(_configPath);
+            _chkConfirmClose.IsChecked = _cfg.ConfirmOnClose;
             _chkKeepAwake.IsChecked = _cfg.KeepAwake;
             _chkSound.IsChecked = _cfg.PlaySound;
             _chkCreateSubfolder.IsChecked = _cfg.CreateSubfolder;
@@ -385,7 +528,15 @@ namespace TrasferisciOvunque
 
             List<TransferJob> saved = StatePersistence.LoadQueue(_queuePath);
             for (int i = 0; i < saved.Count; i++) _queue.Add(saved[i]);
-            if (_queue.Count > 0) _lvQueue.SelectedIndex = 0;
+            if (_queue.Count > 0)
+            {
+                _lvQueue.SelectedIndex = 0;
+                _navTransfers.IsChecked = true;
+            }
+            else
+            {
+                _navNew.IsChecked = true;
+            }
             UpdateFilterCounts();
             UpdateSelectedJobView();
         }
@@ -393,6 +544,7 @@ namespace TrasferisciOvunque
         private void SaveCurrentConfig()
         {
             if (_cfg == null) _cfg = AppConfig.CreateDefault();
+            _cfg.ConfirmOnClose = _chkConfirmClose.IsChecked == true;
             _cfg.KeepAwake = _chkKeepAwake.IsChecked == true;
             _cfg.PlaySound = _chkSound.IsChecked == true;
             _cfg.CreateSubfolder = _chkCreateSubfolder.IsChecked == true;
@@ -418,64 +570,106 @@ namespace TrasferisciOvunque
             if (paths.Count > 0)
             {
                 HandleDroppedPaths(paths.ToArray());
-                _tabNewJob.IsChecked = true;
+                _navNew.IsChecked = true;
             }
         }
 
         private void RefreshDisksAsync()
         {
-            _txtDiskBadge.Text = "● Scansione dischi...";
+            _txtDiskBadge.Text = "● Scansione...";
             NativeStorage.GetDisksAsync().ContinueWith(t =>
             {
                 if (t.IsFaulted) return;
                 _win.Dispatcher.BeginInvoke(new Action(() =>
                 {
                     _disks = t.Result ?? new DiskInfo[0];
-                    _txtDiskBadge.Text = "● " + _disks.Length + (_disks.Length == 1 ? " disco collegato" : " dischi collegati");
-                    RenderDiskCards();
+                    _txtDiskBadge.Text = "● " + _disks.Length + (_disks.Length == 1 ? " disco" : " dischi");
+                    RenderQuickDisks();
+                    RenderBigDiskCards();
                 }));
             });
         }
 
-        private void RenderDiskCards()
+        private void RenderQuickDisks()
         {
-            _panelDisks.Children.Clear();
+            _panelQuickDisks.Children.Clear();
+            for (int i = 0; i < _disks.Length; i++)
+            {
+                DiskInfo d = _disks[i];
+                string lbl = d.TitoloBreve + "  (" + NativeStorage.FormatSize(d.Liberi) + ")";
+                Button b = UiTheme.MakeButton(lbl, "#0D1729", "#243652", "#E2E8F0");
+                b.Padding = new Thickness(11, 5, 11, 5);
+                b.Margin = new Thickness(0, 0, 6, 6);
+                b.FontSize = 11.5;
+                b.ToolTip = d.Tipo + " · " + d.Formato + " · " + NativeStorage.FormatSize(d.Liberi) + " liberi su " + NativeStorage.FormatSize(d.Totale);
+                string drivePath = d.Nome;
+                b.Click += (s, e) => { _txtDest.Text = drivePath; };
+                _panelQuickDisks.Children.Add(b);
+            }
+        }
+
+        private void RenderBigDiskCards()
+        {
+            _panelDiskCardsBig.Children.Clear();
             for (int i = 0; i < _disks.Length; i++)
             {
                 DiskInfo d = _disks[i];
                 Border card = new Border
                 {
-                    Width = 212,
-                    Background = UiTheme.Brush("#0D1526"),
-                    BorderBrush = UiTheme.Brush("#243247"),
+                    Width = 310,
+                    Background = UiTheme.Brush("#101828"),
+                    BorderBrush = UiTheme.Brush("#1C2A40"),
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(9),
-                    Padding = new Thickness(11, 8, 11, 8),
-                    Margin = new Thickness(0, 0, 8, 8),
-                    Cursor = Cursors.Hand
+                    CornerRadius = new CornerRadius(12),
+                    Padding = new Thickness(14, 12, 14, 12),
+                    Margin = new Thickness(0, 0, 12, 12)
                 };
                 StackPanel sp = new StackPanel();
                 Grid top = new Grid();
                 top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                top.Children.Add(new TextBlock { Text = d.TitoloBreve, FontWeight = FontWeights.Bold, FontSize = 12.5, Foreground = UiTheme.Brush("#F1F5F9"), TextTrimming = TextTrimming.CharacterEllipsis });
-                TextBlock free = new TextBlock { Text = NativeStorage.FormatSize(d.Liberi), FontWeight = FontWeights.SemiBold, FontSize = 11.5, Foreground = UiTheme.Brush("#38BDF8"), Margin = new Thickness(6, 0, 0, 0) };
-                Grid.SetColumn(free, 1);
-                top.Children.Add(free);
+                top.Children.Add(new TextBlock { Text = d.TitoloBreve, FontWeight = FontWeights.Bold, FontSize = 14, Foreground = UiTheme.Brush("#F8FAFC"), TextTrimming = TextTrimming.CharacterEllipsis });
+                Border typePill = new Border { Background = UiTheme.Brush("#13263E"), CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 2, 7, 2) };
+                typePill.Child = new TextBlock { Text = d.Tipo + " · " + d.Formato, FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = UiTheme.Brush("#7DD3FC") };
+                Grid.SetColumn(typePill, 1);
+                top.Children.Add(typePill);
                 sp.Children.Add(top);
 
+                Grid nums = new Grid { Margin = new Thickness(0, 8, 0, 4) };
+                nums.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                nums.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                nums.Children.Add(new TextBlock { Text = NativeStorage.FormatSize(d.Liberi) + " liberi", FontSize = 13, FontWeight = FontWeights.Bold, Foreground = UiTheme.Brush("#4ADE80") });
+                TextBlock totTxt = new TextBlock { Text = d.UsatoPct.ToString("0") + "% di " + NativeStorage.FormatSize(d.Totale), FontSize = 11.5, Foreground = UiTheme.Brush("#64748B"), VerticalAlignment = VerticalAlignment.Center };
+                Grid.SetColumn(totTxt, 1);
+                nums.Children.Add(totTxt);
+                sp.Children.Add(nums);
+
                 string barColor = d.UsatoPct >= 88 ? "#EF4444" : (d.UsatoPct >= 75 ? "#F59E0B" : "#22C55E");
-                Border track = new Border { Background = UiTheme.Brush("#080D18"), CornerRadius = new CornerRadius(3), Height = 6, Margin = new Thickness(0, 6, 0, 4), ClipToBounds = true };
+                Border track = new Border { Background = UiTheme.Brush("#080D18"), CornerRadius = new CornerRadius(4), Height = 7, Margin = new Thickness(0, 2, 0, 10), ClipToBounds = true };
                 track.Child = new ProgressBar { Value = d.UsatoPct, Minimum = 0, Maximum = 100, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = UiTheme.Brush(barColor) };
                 sp.Children.Add(track);
-                sp.Children.Add(new TextBlock { Text = d.Tipo + " · " + d.Formato + " · " + d.UsatoPct.ToString("0") + "% di " + NativeStorage.FormatSize(d.Totale), FontSize = 10.5, Foreground = UiTheme.Brush("#64748B") });
+
+                StackPanel acts = new StackPanel { Orientation = Orientation.Horizontal };
+                string drivePath = d.Nome;
+                Button bSrc = UiTheme.MakeButton("Origine", "#151F32", "#25344D", "#CBD5E1");
+                bSrc.Padding = new Thickness(10, 4, 10, 4); bSrc.FontSize = 11.5; bSrc.Margin = new Thickness(0, 0, 6, 0);
+                bSrc.Click += (s, e) => { SetSourceFolder(drivePath); _navNew.IsChecked = true; };
+
+                Button bDst = UiTheme.MakeButton("Destinazione", "#0369A1", "#38BDF8", "#FFFFFF");
+                bDst.Padding = new Thickness(10, 4, 10, 4); bDst.FontSize = 11.5; bDst.Margin = new Thickness(0, 0, 6, 0);
+                bDst.Click += (s, e) => { _txtDest.Text = drivePath; _navNew.IsChecked = true; };
+
+                Button bOpen = UiTheme.MakeButton("Apri", "Transparent", "#223149", "#94A3B8");
+                bOpen.Padding = new Thickness(10, 4, 10, 4); bOpen.FontSize = 11.5;
+                bOpen.Click += (s, e) => { try { Process.Start("explorer.exe", drivePath); } catch { } };
+
+                acts.Children.Add(bSrc);
+                acts.Children.Add(bDst);
+                acts.Children.Add(bOpen);
+                sp.Children.Add(acts);
 
                 card.Child = sp;
-                string drivePath = d.Nome;
-                card.MouseEnter += (s, e) => { card.BorderBrush = UiTheme.Brush("#38BDF8"); card.Background = UiTheme.Brush("#132038"); };
-                card.MouseLeave += (s, e) => { card.BorderBrush = UiTheme.Brush("#243247"); card.Background = UiTheme.Brush("#0D1526"); };
-                card.MouseLeftButtonUp += (s, e) => { _txtDest.Text = drivePath; UpdateDestSpaceLabel(); };
-                _panelDisks.Children.Add(card);
+                _panelDiskCardsBig.Children.Add(card);
             }
         }
 
@@ -486,15 +680,15 @@ namespace TrasferisciOvunque
             for (int i = 0; i < _cfg.Favorites.Count; i++)
             {
                 FavoriteEntry fav = _cfg.Favorites[i];
-                Button b = UiTheme.MakeButton("★ " + fav.Label, "#142640", "#1E3A5F", "#E0F2FE");
+                Button b = UiTheme.MakeButton("★ " + fav.Label, "#13253E", "#1E3A5F", "#E0F2FE");
                 b.Padding = new Thickness(12, 5, 12, 5);
                 b.Margin = new Thickness(0, 0, 6, 4);
                 b.FontSize = 11.5;
                 b.ToolTip = fav.Path + "\n(Tasto destro per rimuovere)";
-                b.Click += (s, e) => { _txtDest.Text = fav.Path; UpdateDestSpaceLabel(); };
+                b.Click += (s, e) => { _txtDest.Text = fav.Path; };
                 b.MouseRightButtonUp += (s, e) =>
                 {
-                    if (MessageBox.Show(_win, "Rimuovere il preferito '" + fav.Label + "'?", "Preferiti", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                    if (Dialogs.ShowConfirm(_win, "Rimuovi preferito", "Vuoi rimuovere '" + fav.Label + "' dai preferiti rapidi?", "Rimuovi", "Annulla", false))
                     {
                         _cfg.Favorites.Remove(fav);
                         SaveCurrentConfig();
@@ -514,7 +708,7 @@ namespace TrasferisciOvunque
                 string path = _extraDests[i];
                 Border chip = new Border
                 {
-                    Background = UiTheme.Brush("#13253D"),
+                    Background = UiTheme.Brush("#13253E"),
                     BorderBrush = UiTheme.Brush("#0284C7"),
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(12),
@@ -538,7 +732,7 @@ namespace TrasferisciOvunque
             string dst = NativeStorage.CleanPath(_txtDest.Text);
             if (string.IsNullOrEmpty(dst))
             {
-                MessageBox.Show(_win, "Scegli prima una cartella di destinazione da salvare.", "Preferiti", MessageBoxButton.OK, MessageBoxImage.Information);
+                Dialogs.ShowAlert(_win, "Preferiti", "Scegli prima una cartella di destinazione da salvare nei preferiti.", "INFO");
                 return;
             }
             string defName = Path.GetFileName(dst.TrimEnd('\\'));
@@ -550,20 +744,38 @@ namespace TrasferisciOvunque
             RenderFavorites();
         }
 
-        private void UpdateDestSpaceLabel()
+        private void UpdateDestSpaceAsync(string rawText)
         {
-            string p = NativeStorage.CleanPath(_txtDest.Text);
-            if (string.IsNullOrEmpty(p)) { _txtDestSpace.Text = "Liberi: —"; return; }
-            long[] sp = NativeStorage.GetSpaceInfo(p);
-            _txtDestSpace.Text = sp != null ? "Liberi: " + NativeStorage.FormatSize(sp[0]) : "Non raggiungibile";
-            _txtDestSpace.Foreground = UiTheme.Brush(sp != null ? "#4ADE80" : "#F87171");
+            int gen = Interlocked.Increment(ref _destSpaceGen);
+            string p = NativeStorage.CleanPath(rawText);
+            if (string.IsNullOrEmpty(p))
+            {
+                _txtDestSpace.Text = "";
+                return;
+            }
+            _txtDestSpace.Text = "Controllo spazio...";
+            _txtDestSpace.Foreground = UiTheme.Brush("#64748B");
+
+            Task.Run(() => NativeStorage.GetSpaceInfo(p)).ContinueWith(t =>
+            {
+                if (t.IsFaulted || gen != _destSpaceGen) return;
+                long[] sp = t.Result;
+                _win.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (gen != _destSpaceGen) return;
+                    _txtDestSpace.Text = sp != null ? ("Liberi: " + NativeStorage.FormatSize(sp[0])) : "Destinazione non raggiungibile";
+                    _txtDestSpace.Foreground = UiTheme.Brush(sp != null ? "#4ADE80" : "#F87171");
+                }));
+            });
         }
 
         private void SetSourceFolder(string folder)
         {
             _pickedSourceFiles.Clear();
             _sourceIsMultiFiles = false;
+            _suppressSourceEdit = true;
             _txtSource.Text = folder;
+            _suppressSourceEdit = false;
             _txtSourceSummary.Text = "1 cartella";
         }
 
@@ -571,9 +783,7 @@ namespace TrasferisciOvunque
         {
             Microsoft.Win32.OpenFileDialog dlg = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "Scegli uno o più file" };
             if (dlg.ShowDialog(_win) == true && dlg.FileNames.Length > 0)
-            {
                 HandleDroppedPaths(dlg.FileNames);
-            }
         }
 
         private void HandleDroppedPaths(string[] paths)
@@ -598,7 +808,9 @@ namespace TrasferisciOvunque
                 _pickedSourceFiles.Clear();
                 _pickedSourceFiles.AddRange(files);
                 _sourceIsMultiFiles = true;
+                _suppressSourceEdit = true;
                 _txtSource.Text = files.Count == 1 ? files[0] : (files.Count + " file selezionati da " + Path.GetDirectoryName(files[0]));
+                _suppressSourceEdit = false;
                 _txtSourceSummary.Text = files.Count == 1 ? "1 file" : (files.Count + " file");
                 return;
             }
@@ -608,7 +820,9 @@ namespace TrasferisciOvunque
                 _pickedSourceFiles.AddRange(dirs);
                 _pickedSourceFiles.AddRange(files);
                 _sourceIsMultiFiles = true;
-                _txtSource.Text = _pickedSourceFiles.Count + " elementi trascinati (cartelle e file)";
+                _suppressSourceEdit = true;
+                _txtSource.Text = _pickedSourceFiles.Count + " elementi pronti (cartelle e file)";
+                _suppressSourceEdit = false;
                 _txtSourceSummary.Text = _pickedSourceFiles.Count + " elementi";
             }
         }
@@ -618,7 +832,7 @@ namespace TrasferisciOvunque
             string dstBase = NativeStorage.CleanPath(_txtDest.Text);
             if (string.IsNullOrEmpty(dstBase))
             {
-                MessageBox.Show(_win, "Scegli prima una destinazione valida.", "Destinazione mancante", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.ShowAlert(_win, "Destinazione mancante", "Scegli prima dove copiare i file (puoi cliccare un disco, un preferito oppure Sfoglia).", "WARN");
                 return false;
             }
 
@@ -626,7 +840,7 @@ namespace TrasferisciOvunque
             string excErr;
             if (!NativeStorage.ParseExclusions(_txtEscludi.Text, out excludes, out excErr))
             {
-                MessageBox.Show(_win, excErr, "Esclusioni non valide", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.ShowAlert(_win, "Esclusioni non valide", excErr, "WARN");
                 return false;
             }
 
@@ -643,7 +857,6 @@ namespace TrasferisciOvunque
 
             if (_sourceIsMultiFiles && _pickedSourceFiles.Count > 0)
             {
-                // Raggruppa i file per cartella padre e aggiungi ogni cartella come lavoro Folder
                 Dictionary<string, List<string>> filesByDir = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
                 for (int i = 0; i < _pickedSourceFiles.Count; i++)
                 {
@@ -665,17 +878,11 @@ namespace TrasferisciOvunque
                 foreach (KeyValuePair<string, List<string>> kv in filesByDir)
                 {
                     string err = NativeStorage.ValidatePair(kv.Key, dstBase, op, true);
-                    if (!string.IsNullOrEmpty(err)) { MessageBox.Show(_win, err, "Controllo sicurezza", MessageBoxButton.OK, MessageBoxImage.Warning); return false; }
+                    if (!string.IsNullOrEmpty(err)) { Dialogs.ShowAlert(_win, "Controllo sicurezza", err, "WARN"); return false; }
                     TransferJob j = new TransferJob
                     {
-                        Kind = "Files",
-                        SourcePath = kv.Key,
-                        DestPath = dstBase,
-                        OpMode = op,
-                        SpeedMode = speed,
-                        VerifyHash = verify,
-                        HashMode = hashKind,
-                        SaveChecksums = saveChecks
+                        Kind = "Files", SourcePath = kv.Key, DestPath = dstBase, OpMode = op, SpeedMode = speed,
+                        VerifyHash = verify, HashMode = hashKind, SaveChecksums = saveChecks
                     };
                     j.FileNames.AddRange(kv.Value);
                     if (speed != "DAMAGED")
@@ -683,7 +890,7 @@ namespace TrasferisciOvunque
                         for (int e = 0; e < _extraDests.Count; e++)
                         {
                             string eErr = NativeStorage.ValidatePair(kv.Key, _extraDests[e], op, true);
-                            if (!string.IsNullOrEmpty(eErr)) { MessageBox.Show(_win, eErr, "Destinazione extra", MessageBoxButton.OK, MessageBoxImage.Warning); return false; }
+                            if (!string.IsNullOrEmpty(eErr)) { Dialogs.ShowAlert(_win, "Destinazione extra", eErr, "WARN"); return false; }
                             j.ExtraDestPaths.Add(_extraDests[e]);
                         }
                     }
@@ -695,14 +902,14 @@ namespace TrasferisciOvunque
                 string src = NativeStorage.CleanPath(_txtSource.Text);
                 if (string.IsNullOrEmpty(src))
                 {
-                    MessageBox.Show(_win, "Scegli o trascina prima file o cartelle di origine.", "Origine mancante", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    Dialogs.ShowAlert(_win, "Origine mancante", "Trascina o scegli prima i file o la cartella da trasferire.", "WARN");
                     return false;
                 }
                 if (File.Exists(NativeStorage.LongPath(src)))
                 {
                     string par = Path.GetDirectoryName(src);
                     string err = NativeStorage.ValidatePair(par, dstBase, op, true);
-                    if (!string.IsNullOrEmpty(err)) { MessageBox.Show(_win, err, "Controllo sicurezza", MessageBoxButton.OK, MessageBoxImage.Warning); return false; }
+                    if (!string.IsNullOrEmpty(err)) { Dialogs.ShowAlert(_win, "Controllo sicurezza", err, "WARN"); return false; }
                     TransferJob j = new TransferJob
                     {
                         Kind = "Files", SourcePath = par, DestPath = dstBase, OpMode = op, SpeedMode = speed,
@@ -720,14 +927,14 @@ namespace TrasferisciOvunque
                 }
                 else
                 {
-                    MessageBox.Show(_win, "L'origine indicata non esiste:\n" + src, "Origine non trovata", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    Dialogs.ShowAlert(_win, "Origine non trovata", "Il percorso indicato non esiste o non è raggiungibile:\n" + src, "WARN");
                     return false;
                 }
             }
 
             for (int i = 0; i < toAdd.Count; i++) _queue.Add(toAdd[i]);
             if (toAdd.Count > 0) _lvQueue.SelectedItem = toAdd[toAdd.Count - 1];
-            StatePersistence.SaveQueue(_queuePath, _queue);
+            try { StatePersistence.SaveQueue(_queuePath, _queue); } catch { }
             SaveCurrentConfig();
             UpdateFilterCounts();
             UpdateSelectedJobView();
@@ -750,20 +957,14 @@ namespace TrasferisciOvunque
             string err = NativeStorage.ValidatePair(src, finalDst, op, false);
             if (!string.IsNullOrEmpty(err))
             {
-                MessageBox.Show(_win, err, "Controllo sicurezza", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.ShowAlert(_win, "Controllo sicurezza", err, "WARN");
                 return null;
             }
 
             TransferJob j = new TransferJob
             {
-                Kind = "Folder",
-                SourcePath = src,
-                DestPath = finalDst,
-                OpMode = op,
-                SpeedMode = speed,
-                VerifyHash = verify,
-                HashMode = hashKind,
-                SaveChecksums = saveChecks
+                Kind = "Folder", SourcePath = src, DestPath = finalDst, OpMode = op, SpeedMode = speed,
+                VerifyHash = verify, HashMode = hashKind, SaveChecksums = saveChecks
             };
             j.Escludi.AddRange(excludes);
 
@@ -775,13 +976,20 @@ namespace TrasferisciOvunque
                     string eErr = NativeStorage.ValidatePair(src, extraFinal, op, false);
                     if (!string.IsNullOrEmpty(eErr))
                     {
-                        MessageBox.Show(_win, eErr, "Destinazione extra non valida", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        Dialogs.ShowAlert(_win, "Destinazione extra non valida", eErr, "WARN");
                         return null;
                     }
                     j.ExtraDestPaths.Add(extraFinal);
                 }
             }
             return j;
+        }
+
+        private int CountPendingJobs()
+        {
+            int n = 0;
+            for (int i = 0; i < _queue.Count; i++) if (!_queue[i].IsCompleted) n++;
+            return n;
         }
 
         private void SetQueueFilter(string filter)
@@ -816,7 +1024,9 @@ namespace TrasferisciOvunque
             _fltAttention.Content = "Serve attenzione " + attn;
             _fltDone.Content = "Completati " + done;
             _emptyQueueHint.Visibility = _queue.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            _txtFooterStatus.Text = all == 0 ? "Coda vuota" : string.Format("{0} in coda · {1} completati", all, done);
+
+            _badgeQueueNav.Visibility = all > 0 ? Visibility.Visible : Visibility.Collapsed;
+            _txtQueueNavCount.Text = (active > 0 ? active : all).ToString();
         }
 
         private void UpdateSelectedJobView()
@@ -829,6 +1039,7 @@ namespace TrasferisciOvunque
                 _txtSelTo.Text = "—";
                 _txtSelSpaceAfter.Text = "";
                 _txtSelTechBadge.Text = "Pronto";
+                _txtKpiSpeed.Text = "—";
                 _lvFiles.ItemsSource = null;
                 _lvIssues.ItemsSource = null;
                 _txtJobDetails.Text = "";
@@ -841,18 +1052,16 @@ namespace TrasferisciOvunque
             _txtSelFrom.Text = j.OrigineLabel;
             _txtSelTo.Text = j.DestLabel;
             _txtSelSpaceAfter.Text = j.SpaceAfterText;
+            _txtKpiSpeed.Text = j.SpeedText;
             int streams = j.SpeedMode == "FAST" ? 4 : 1;
-            _txtSelTechBadge.Text = j.SpeedModeLabel + " (" + streams + (streams == 1 ? " flusso" : " flussi") + ") · "
-                + HashFactory.Label(j.HashMode) + (j.VerifyHash || j.OpMode == "MOVE" ? " verificato" : "");
+            _txtSelTechBadge.Text = j.SpeedModeLabel + " (" + streams + "x) · " + HashFactory.Label(j.HashMode);
 
             _lvFiles.ItemsSource = j.Files;
             List<FileTransferView> issues = new List<FileTransferView>();
             for (int i = 0; i < j.Files.Count; i++)
                 if (j.Files[i].NeedsAttention) issues.Add(j.Files[i]);
             _lvIssues.ItemsSource = issues;
-            _txtDetailMeta.Text = j.Files.Count > 0
-                ? string.Format("{0} file · {1} avvisi", j.Files.Count, issues.Count)
-                : "";
+            _txtDetailMeta.Text = j.Files.Count > 0 ? string.Format("{0} file · {1} avvisi", j.Files.Count, issues.Count) : "";
 
             StringBuilder det = new StringBuilder();
             det.AppendLine("Azione: " + j.AzioneLabel + "  (" + j.SpeedModeLabel + ")");
@@ -889,11 +1098,10 @@ namespace TrasferisciOvunque
             for (int i = 0; i < pts.Count; i++) if (pts[i] > maxVal) maxVal = pts[i];
             maxVal *= 1.15;
 
-            // Griglia orizzontale leggera
             for (int g = 1; g <= 2; g++)
             {
                 double gy = h * g / 3.0;
-                System.Windows.Shapes.Line gridLine = new System.Windows.Shapes.Line { X1 = 0, X2 = w, Y1 = gy, Y2 = gy, Stroke = UiTheme.Brush("#172033"), StrokeThickness = 1 };
+                System.Windows.Shapes.Line gridLine = new System.Windows.Shapes.Line { X1 = 0, X2 = w, Y1 = gy, Y2 = gy, Stroke = UiTheme.Brush("#142034"), StrokeThickness = 1 };
                 _speedCanvas.Children.Add(gridLine);
             }
 
@@ -919,8 +1127,8 @@ namespace TrasferisciOvunque
             areaPts.Add(new Point((count - 1) * dx, h));
 
             LinearGradientBrush fill = new LinearGradientBrush(
-                Color.FromArgb(110, 56, 189, 248),
-                Color.FromArgb(8, 56, 189, 248),
+                Color.FromArgb(120, 56, 189, 248),
+                Color.FromArgb(6, 56, 189, 248),
                 new Point(0.5, 0), new Point(0.5, 1));
             fill.Freeze();
 
@@ -945,7 +1153,7 @@ namespace TrasferisciOvunque
 
             if (pending.Count == 0)
             {
-                MessageBox.Show(_win, "Non ci sono lavori da eseguire nella coda.", "Coda vuota", MessageBoxButton.OK, MessageBoxImage.Information);
+                Dialogs.ShowAlert(_win, "Coda vuota", "Non ci sono lavori da eseguire nella coda.", "INFO");
                 return;
             }
 
@@ -997,10 +1205,10 @@ namespace TrasferisciOvunque
                 return;
             }
 
-            // Avvia esecuzione reale in background
             _isRunning = true;
             _peakSpeedMBs = 0;
             SetRunningButtons(true);
+            _sideLiveCard.Visibility = Visibility.Visible;
             if (_chkKeepAwake.IsChecked == true) NativeStorage.SetKeepAwake(true);
 
             string stamp = DateTime.Now.ToString("yyyy-MM-dd_HHmmss");
@@ -1040,16 +1248,17 @@ namespace TrasferisciOvunque
                     }));
 
                     TransferCallbacks cb = new TransferCallbacks();
-                    DateTime lastUiTick = DateTime.MinValue;
+                    long lastUiTicks = 0;
 
                     cb.OnFileUpdate = (entry, copied, status, hash, note) =>
                     {
                         FileTransferView fv;
                         if (!fileMap.TryGetValue(entry.Rel, out fv)) return;
                         bool isTerminal = status == "Verificato" || status == "Copiato" || status == "Già presente" || status == "Saltato" || status == "Illeggibile" || status == "Errore";
-                        DateTime now = DateTime.UtcNow;
-                        if (!isTerminal && (now - lastUiTick).TotalMilliseconds < 120) return;
-                        lastUiTick = now;
+                        long nowTicks = DateTime.UtcNow.Ticks;
+                        long prevTicks = Interlocked.Read(ref lastUiTicks);
+                        if (!isTerminal && (nowTicks - prevTicks) < 120 * TimeSpan.TicksPerMillisecond) return;
+                        Interlocked.Exchange(ref lastUiTicks, nowTicks);
 
                         _win.Dispatcher.BeginInvoke(new Action(() =>
                         {
@@ -1094,16 +1303,22 @@ namespace TrasferisciOvunque
                         {
                             job.BytesDone = bytesDone;
                             job.ProgressPct = pct;
-                            job.SpeedText = _engine.IsPaused ? "Pausa" : NativeStorage.FormatSpeed(bps);
+                            string spd = _engine.IsPaused ? "Pausa" : NativeStorage.FormatSpeed(bps);
+                            job.SpeedText = spd;
                             job.EtaText = _engine.IsPaused ? "—" : NativeStorage.FormatEta(etaSec);
                             job.SpeedHistoryMBs.Add(mbs);
                             if (job.SpeedHistoryMBs.Count > 120) job.SpeedHistoryMBs.RemoveAt(0);
 
-                            _txtLiveHeadline.Text = string.Format("{0:0}%  ·  {1} di {2}  ·  {3}  ·  {4}",
+                            _txtKpiSpeed.Text = spd;
+                            _txtLivePeak.Text = string.Format("{0:N1} MB/s", _peakSpeedMBs);
+                            _txtLiveHeadline.Text = string.Format("{0:0}%  ·  {1} di {2}  ·  {3}",
                                 pct, NativeStorage.FormatSize(bytesDone), NativeStorage.FormatSize(bytesTotal),
-                                _engine.IsPaused ? "IN PAUSA" : NativeStorage.FormatSpeed(bps),
                                 string.IsNullOrEmpty(curFile) ? job.NameLabel : curFile);
-                            _txtLivePeak.Text = string.Format("Picco: {0:N1} MB/s", _peakSpeedMBs);
+
+                            _txtSideLiveTitle.Text = job.NameLabel;
+                            _txtSideLiveSub.Text = string.Format("{0:0}% · {1}", pct, spd);
+                            _pbSideLive.Value = pct;
+
                             RedrawSpeedGraph();
                         }));
                     };
@@ -1119,7 +1334,7 @@ namespace TrasferisciOvunque
                         job.EtaText = res.Esito == "OK" ? "Fatto" : "—";
                         if (res.Esito == "OK" || res.Esito == "AVVISI") job.ProgressPct = 100;
                         if (res.Esito == "ERRORE" || res.Esito == "AVVISI" || res.Esito == "SCOLLEGATO") job.NeedsAttention = true;
-                        StatePersistence.SaveQueue(_queuePath, _queue);
+                        try { StatePersistence.SaveQueue(_queuePath, _queue); } catch { }
                         UpdateFilterCounts();
                         UpdateSelectedJobView();
                     }));
@@ -1135,6 +1350,7 @@ namespace TrasferisciOvunque
             _activeJob = null;
             _isRunning = false;
             SetRunningButtons(false);
+            _sideLiveCard.Visibility = Visibility.Collapsed;
             NativeStorage.SetKeepAwake(false);
             RefreshDisksAsync();
 
@@ -1155,11 +1371,9 @@ namespace TrasferisciOvunque
                 ThreadPool.QueueUserWorkItem(_ => TransferEngine.SendNtfyNumericOnly(topic, "Trasferisci Ovunque", msg, tag));
             }
 
-            // Azione fine coda (Sospendi / Spegni)
-            int afterIdx = _cmbAfter.SelectedIndex;
-            if (!stoppedEarly && errJobs == 0 && afterIdx > 0)
+            if (!stoppedEarly && errJobs == 0 && (_rbAfterSleep.IsChecked == true || _rbAfterShutdown.IsChecked == true))
             {
-                string mode = afterIdx == 2 ? "SHUTDOWN" : "SLEEP";
+                string mode = _rbAfterShutdown.IsChecked == true ? "SHUTDOWN" : "SLEEP";
                 if (Dialogs.ShowCountdown(_win, mode) == "EXECUTE")
                 {
                     try
@@ -1177,6 +1391,7 @@ namespace TrasferisciOvunque
             _btnStartQueue.IsEnabled = !running;
             _btnSimulate.IsEnabled = !running;
             _btnRunNow.IsEnabled = !running;
+            _btnSimulateNew.IsEnabled = !running;
             _btnPauseResume.IsEnabled = running;
             _btnPauseResume.Content = "Pausa";
             _btnCancelRun.IsEnabled = running;
@@ -1214,7 +1429,7 @@ namespace TrasferisciOvunque
             TransferJob j = _lvQueue.SelectedItem as TransferJob;
             if (j == null) return;
             _queue.Remove(j);
-            StatePersistence.SaveQueue(_queuePath, _queue);
+            try { StatePersistence.SaveQueue(_queuePath, _queue); } catch { }
             UpdateFilterCounts();
             UpdateSelectedJobView();
         }
@@ -1223,7 +1438,7 @@ namespace TrasferisciOvunque
         {
             for (int i = _queue.Count - 1; i >= 0; i--)
                 if (_queue[i].IsCompleted) _queue.RemoveAt(i);
-            StatePersistence.SaveQueue(_queuePath, _queue);
+            try { StatePersistence.SaveQueue(_queuePath, _queue); } catch { }
             UpdateFilterCounts();
             UpdateSelectedJobView();
         }
@@ -1233,11 +1448,23 @@ namespace TrasferisciOvunque
             string srv = (_txtServer.Text ?? "").Trim().TrimStart('\\');
             if (string.IsNullOrEmpty(srv))
             {
-                MessageBox.Show(_win, "Scrivi il nome o l'indirizzo IP del server (es. NAS oppure 192.168.1.50).", "Server di rete", MessageBoxButton.OK, MessageBoxImage.Information);
+                Dialogs.ShowAlert(_win, "Server di rete", "Scrivi il nome o l'indirizzo IP del server (es. NAS oppure 192.168.1.50).", "INFO");
                 return;
             }
             try { Process.Start("explorer.exe", "\\\\" + srv); }
-            catch (Exception ex) { MessageBox.Show(_win, "Impossibile aprire il server:\n" + ex.Message, "Errore", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { Dialogs.ShowAlert(_win, "Errore", "Impossibile aprire il server:\n" + ex.Message, "WARN"); }
+        }
+
+        private void UseServerAsDest()
+        {
+            string srv = (_txtServer.Text ?? "").Trim().TrimStart('\\');
+            if (string.IsNullOrEmpty(srv))
+            {
+                Dialogs.ShowAlert(_win, "Server di rete", "Scrivi prima il percorso di rete (es. NAS\\Archivio oppure 192.168.1.50\\Backup).", "INFO");
+                return;
+            }
+            _txtDest.Text = "\\\\" + srv;
+            _navNew.IsChecked = true;
         }
 
         private void OpenLogsFolder()
@@ -1254,7 +1481,7 @@ namespace TrasferisciOvunque
         {
             bool inst = NativeStorage.IsSendToInstalled();
             _btnToggleSendTo.Content = inst ? "Rimuovi da 'Invia a' di Windows" : "Aggiungi a 'Invia a' di Esplora File";
-            _txtSendToStatus.Text = inst ? "Attivo nel menu tasto destro → Invia a" : "Non attivo (puoi aggiungerlo senza toccare il registro)";
+            _txtSendToStatus.Text = inst ? "Attivo nel menu tasto destro → Invia a" : "Non attivo (aggiungibile con 1 clic, senza toccare il registro)";
         }
 
         private void ToggleSendTo()
@@ -1268,7 +1495,7 @@ namespace TrasferisciOvunque
             }
             catch (Exception ex)
             {
-                MessageBox.Show(_win, "Non riesco ad aggiornare 'Invia a':\n" + ex.Message, "Menu Windows", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.ShowAlert(_win, "Menu Windows", "Non riesco ad aggiornare 'Invia a':\n" + ex.Message, "WARN");
             }
         }
 
@@ -1294,7 +1521,7 @@ namespace TrasferisciOvunque
             string mf = NativeStorage.CleanPath(_txtVerifyManifest.Text);
             if (string.IsNullOrEmpty(mf) || !File.Exists(NativeStorage.LongPath(mf)))
             {
-                MessageBox.Show(_win, "Scegli un file elenco checksum (.xxh64 o .sha256) valido.", "Verifica", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.ShowAlert(_win, "Verifica", "Scegli un file elenco checksum (.xxh64 o .sha256) valido.", "WARN");
                 return;
             }
             string folder = NativeStorage.CleanPath(_txtVerifyFolder.Text);
@@ -1345,7 +1572,7 @@ namespace TrasferisciOvunque
             string folder = NativeStorage.CleanPath(_txtVerifyFolder.Text);
             if (string.IsNullOrEmpty(folder) || !Directory.Exists(NativeStorage.LongPath(folder)))
             {
-                MessageBox.Show(_win, "Scegli una cartella valida da cui creare l'elenco checksum.", "Genera elenco", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Dialogs.ShowAlert(_win, "Genera elenco", "Scegli una cartella valida da cui creare l'elenco checksum.", "WARN");
                 return;
             }
             string outPath = NativeStorage.CombinePath(folder, "checksums_" + DateTime.Now.ToString("yyyy-MM-dd_HHmmss") + HashFactory.Extension(kind));
@@ -1445,8 +1672,7 @@ namespace TrasferisciOvunque
                 FilesDone = 142,
                 FilesTotal = 142,
                 BytesDone = 1970000000L,
-                BytesTotal = 1970000000L,
-                SummaryText = "142 copiati e verificati (SHA-256), 142 originali tolti."
+                BytesTotal = 1970000000L
             };
 
             TransferJob j3 = new TransferJob
@@ -1474,13 +1700,16 @@ namespace TrasferisciOvunque
             _queue.Add(j3);
             _activeJob = j1;
             _lvQueue.SelectedItem = j1;
-            _txtDiskBadge.Text = "● 5 dischi collegati";
-            _txtLiveHeadline.Text = "68%  ·  4,95 GB di 7,28 GB  ·  412,6 MB/s  ·  Clip_014_4K.mp4";
-            _txtLivePeak.Text = "Picco: 445,0 MB/s";
+            _txtDiskBadge.Text = "● 5 dischi";
+            _txtLiveHeadline.Text = "68%  ·  4,95 GB di 7,28 GB  ·  Clip_014_4K.mp4";
+            _txtLivePeak.Text = "445,0 MB/s";
             _btnPauseResume.IsEnabled = true;
             _btnCancelRun.IsEnabled = true;
+            _sideLiveCard.Visibility = Visibility.Visible;
+            _txtSideLiveTitle.Text = "Vacanze_2026";
+            _txtSideLiveSub.Text = "68% · 412,6 MB/s";
+            _pbSideLive.Value = 68;
 
-            // Popola anche i dischi demo e Nuovo lavoro per il secondo screenshot
             _disks = new DiskInfo[]
             {
                 new DiskInfo { Nome = "C:\\", Etichetta = "Sistema", Tipo = "Disco", Formato = "NTFS", Liberi = 245000000000L, Totale = 512000000000L, UsatoPct = 52 },
@@ -1489,13 +1718,17 @@ namespace TrasferisciOvunque
                 new DiskInfo { Nome = "V:\\", Etichetta = "NAS Media", Tipo = "Rete", Formato = "NTFS", Liberi = 3060000000000L, Totale = 6047313952768L, UsatoPct = 49 },
                 new DiskInfo { Nome = "F:\\", Etichetta = "Foto SSD", Tipo = "USB", Formato = "NTFS", Liberi = 101000000000L, Totale = 536870912000L, UsatoPct = 81 }
             };
-            RenderDiskCards();
+            RenderQuickDisks();
+            RenderBigDiskCards();
             _cfg.Favorites.Clear();
             _cfg.Favorites.Add(new FavoriteEntry { Label = "Backup USB", Path = @"E:\Backup_USB" });
             _cfg.Favorites.Add(new FavoriteEntry { Label = "NAS Archivio", Path = @"V:\NAS_Archivio" });
             _cfg.Favorites.Add(new FavoriteEntry { Label = "Archivio Foto", Path = @"F:\Archivio_Foto" });
             RenderFavorites();
+
+            _suppressSourceEdit = true;
             _txtSource.Text = @"D:\Video\Vacanze_2026";
+            _suppressSourceEdit = false;
             _txtSourceSummary.Text = "1 cartella";
             _txtDest.Text = @"E:\Backup_USB\Vacanze_2026";
             _txtDestSpace.Text = "Liberi: 1,42 TB";
@@ -1510,9 +1743,11 @@ namespace TrasferisciOvunque
 
         public void SelectMainTabForScreenshot(string tab)
         {
-            if (tab == "NEW") _tabNewJob.IsChecked = true;
-            else if (tab == "VERIFY") _tabVerify.IsChecked = true;
-            else _tabTransfers.IsChecked = true;
+            if (tab == "NEW") _navNew.IsChecked = true;
+            else if (tab == "DISKS") _navDisks.IsChecked = true;
+            else if (tab == "VERIFY") _navVerify.IsChecked = true;
+            else if (tab == "SETTINGS") _navSettings.IsChecked = true;
+            else _navTransfers.IsChecked = true;
         }
     }
 }

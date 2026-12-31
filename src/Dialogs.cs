@@ -45,7 +45,7 @@ namespace TrasferisciOvunque
             bd.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Button.BackgroundProperty));
             bd.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Button.BorderBrushProperty));
             bd.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Button.BorderThicknessProperty));
-            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(7));
+            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
             bd.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Button.PaddingProperty));
             FrameworkElementFactory cp = new FrameworkElementFactory(typeof(ContentPresenter));
             cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
@@ -61,21 +61,120 @@ namespace TrasferisciOvunque
 
     public static class Dialogs
     {
-        public static string ShowInput(Window owner, string title, string prompt, string defaultValue)
+        /// <summary>
+        /// Finestra di avviso scura moderna (sostituisce i vecchi MessageBox grigi di Windows).
+        /// </summary>
+        public static void ShowAlert(Window owner, string title, string message, string tone)
         {
+            string accent = tone == "ERROR" ? "#EF4444" : (tone == "WARN" ? "#F59E0B" : "#38BDF8");
             Window w = new Window();
             w.Title = title;
-            w.Width = 410;
-            w.Height = 180;
+            w.Width = 460;
+            w.SizeToContent = SizeToContent.Height;
             w.ResizeMode = ResizeMode.NoResize;
-            w.WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            w.Owner = owner;
-            w.Background = UiTheme.Brush("#0A0F1C");
+            w.WindowStartupLocation = owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
+            if (owner != null) w.Owner = owner;
+            w.Background = UiTheme.Brush("#080D18");
             w.Foreground = UiTheme.Brush("#F1F5F9");
             w.FontFamily = new FontFamily("Segoe UI");
             UiTheme.ApplyDarkTitle(w);
 
-            Grid g = new Grid { Margin = new Thickness(16) };
+            Grid g = new Grid { Margin = new Thickness(20) };
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            StackPanel head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+            Border dot = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = UiTheme.Brush(accent), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+            head.Children.Add(dot);
+            head.Children.Add(new TextBlock { Text = title, FontSize = 15.5, FontWeight = FontWeights.Bold, Foreground = UiTheme.Brush("#F8FAFC") });
+            g.Children.Add(head);
+
+            TextBlock body = new TextBlock { Text = message, FontSize = 13, Foreground = UiTheme.Brush("#CBD5E1"), TextWrapping = TextWrapping.Wrap, LineHeight = 19, Margin = new Thickness(0, 0, 0, 18) };
+            Grid.SetRow(body, 1);
+            g.Children.Add(body);
+
+            Button ok = UiTheme.MakeButton("Ho capito", "#0369A1", "#38BDF8", "#FFFFFF");
+            ok.HorizontalAlignment = HorizontalAlignment.Right;
+            ok.IsDefault = true;
+            ok.IsCancel = true;
+            ok.Click += (s, e) => w.Close();
+            Grid.SetRow(ok, 2);
+            g.Children.Add(ok);
+
+            w.Content = g;
+            w.ShowDialog();
+        }
+
+        /// <summary>
+        /// Finestra di conferma scura moderna (usata anche alla chiusura con la X).
+        /// Il pulsante sicuro (annulla / resta aperto) è sempre il predefinito.
+        /// </summary>
+        public static bool ShowConfirm(Window owner, string title, string message, string confirmLabel, string cancelLabel, bool dangerConfirm)
+        {
+            Window w = new Window();
+            w.Title = title;
+            w.Width = 470;
+            w.SizeToContent = SizeToContent.Height;
+            w.ResizeMode = ResizeMode.NoResize;
+            w.WindowStartupLocation = owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen;
+            if (owner != null) w.Owner = owner;
+            w.Background = UiTheme.Brush("#080D18");
+            w.Foreground = UiTheme.Brush("#F1F5F9");
+            w.FontFamily = new FontFamily("Segoe UI");
+            UiTheme.ApplyDarkTitle(w);
+
+            Grid g = new Grid { Margin = new Thickness(20) };
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            StackPanel head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+            Border dot = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = UiTheme.Brush(dangerConfirm ? "#F59E0B" : "#38BDF8"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+            head.Children.Add(dot);
+            head.Children.Add(new TextBlock { Text = title, FontSize = 15.5, FontWeight = FontWeights.Bold, Foreground = UiTheme.Brush("#F8FAFC") });
+            g.Children.Add(head);
+
+            TextBlock body = new TextBlock { Text = message, FontSize = 13, Foreground = UiTheme.Brush("#CBD5E1"), TextWrapping = TextWrapping.Wrap, LineHeight = 19, Margin = new Thickness(0, 0, 0, 18) };
+            Grid.SetRow(body, 1);
+            g.Children.Add(body);
+
+            StackPanel btns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            Grid.SetRow(btns, 2);
+
+            Button btnCancel = UiTheme.MakeButton(cancelLabel, "#0369A1", "#38BDF8", "#FFFFFF");
+            btnCancel.IsDefault = true;
+            btnCancel.IsCancel = true;
+            btnCancel.Margin = new Thickness(0, 0, 10, 0);
+
+            Button btnConfirm = dangerConfirm
+                ? UiTheme.MakeButton(confirmLabel, "#7F1D1D", "#DC2626", "#FEE2E2")
+                : UiTheme.MakeButton(confirmLabel, "#172236", "#334155", "#E2E8F0");
+            btnConfirm.Click += (s, e) => { w.DialogResult = true; };
+
+            btns.Children.Add(btnCancel);
+            btns.Children.Add(btnConfirm);
+            g.Children.Add(btns);
+
+            w.Content = g;
+            return w.ShowDialog() == true;
+        }
+
+        public static string ShowInput(Window owner, string title, string prompt, string defaultValue)
+        {
+            Window w = new Window();
+            w.Title = title;
+            w.Width = 420;
+            w.Height = 185;
+            w.ResizeMode = ResizeMode.NoResize;
+            w.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            w.Owner = owner;
+            w.Background = UiTheme.Brush("#080D18");
+            w.Foreground = UiTheme.Brush("#F1F5F9");
+            w.FontFamily = new FontFamily("Segoe UI");
+            UiTheme.ApplyDarkTitle(w);
+
+            Grid g = new Grid { Margin = new Thickness(18) };
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -84,7 +183,7 @@ namespace TrasferisciOvunque
             TextBox tb = new TextBox
             {
                 Text = defaultValue ?? "",
-                Background = UiTheme.Brush("#111827"),
+                Background = UiTheme.Brush("#101828"),
                 Foreground = UiTheme.Brush("#F8FAFC"),
                 BorderBrush = UiTheme.Brush("#38BDF8"),
                 Padding = new Thickness(8, 6, 8, 6),
@@ -97,7 +196,7 @@ namespace TrasferisciOvunque
             Button ok = UiTheme.MakeButton("Salva", "#15803D", "#22C55E", "#FFFFFF");
             ok.IsDefault = true;
             ok.Margin = new Thickness(0, 0, 8, 0);
-            Button cancel = UiTheme.MakeButton("Annulla", "#172033", "#28354D", "#E2E8F0");
+            Button cancel = UiTheme.MakeButton("Annulla", "#151F32", "#25344D", "#E2E8F0");
             cancel.IsCancel = true;
             ok.Click += (s, e) => { w.DialogResult = true; };
             sp.Children.Add(ok);
@@ -122,7 +221,7 @@ namespace TrasferisciOvunque
             w.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             w.Owner = owner;
             w.Topmost = true;
-            w.Background = UiTheme.Brush("#0A0F1C");
+            w.Background = UiTheme.Brush("#080D18");
             w.Foreground = UiTheme.Brush("#F8FAFC");
             w.FontFamily = new FontFamily("Segoe UI");
             UiTheme.ApplyDarkTitle(w);
@@ -144,7 +243,7 @@ namespace TrasferisciOvunque
             Grid.SetRow(btns, 1);
             Button now = UiTheme.MakeButton("Esegui subito", "#B45309", "#F59E0B", "#FFFFFF");
             now.Margin = new Thickness(0, 0, 10, 0);
-            Button cancel = UiTheme.MakeButton("Annulla", "#172033", "#38BDF8", "#F8FAFC");
+            Button cancel = UiTheme.MakeButton("Annulla", "#151F32", "#38BDF8", "#F8FAFC");
             cancel.IsCancel = true;
 
             DispatcherTimer dt = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -178,7 +277,7 @@ namespace TrasferisciOvunque
             w.MinHeight = 480;
             w.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             w.Owner = owner;
-            w.Background = UiTheme.Brush("#0A0F1C");
+            w.Background = UiTheme.Brush("#080D18");
             w.Foreground = UiTheme.Brush("#E2E8F0");
             w.FontFamily = new FontFamily("Segoe UI");
             UiTheme.ApplyDarkTitle(w);
@@ -198,10 +297,10 @@ namespace TrasferisciOvunque
             {
                 Border bd = new Border
                 {
-                    Background = UiTheme.Brush("#111827"),
-                    BorderBrush = UiTheme.Brush("#1E293B"),
+                    Background = UiTheme.Brush("#101828"),
+                    BorderBrush = UiTheme.Brush("#1C2A40"),
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(9),
+                    CornerRadius = new CornerRadius(10),
                     Padding = new Thickness(14, 11, 14, 11),
                     Margin = new Thickness(0, 0, 0, 10)
                 };
@@ -229,7 +328,7 @@ namespace TrasferisciOvunque
                 "• Disco danneggiato (solo COPIA): salta i settori illeggibili senza bloccarsi, li annota in danneggiati.txt e crea l'elenco file_da_recuperare_….txt.");
 
             addCard("4. Verifica archivi (elenco checksum)", "#A855F7",
-                "• Puoi attivare 'Salva elenco checksum' durante la copia oppure aprire la scheda 'Verifica file'.\n" +
+                "• Puoi attivare 'Salva elenco checksum' durante la copia oppure aprire la sezione 'Verifica file' nel menu a sinistra.\n" +
                 "• Anche mesi dopo puoi verificare una cartella contro il file .xxh64 o .sha256 per sapere con certezza se qualche file è cambiato o danneggiato.");
 
             sv.Content = stack;
@@ -256,7 +355,7 @@ namespace TrasferisciOvunque
             w.MinHeight = 440;
             w.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             w.Owner = owner;
-            w.Background = UiTheme.Brush("#0A0F1C");
+            w.Background = UiTheme.Brush("#080D18");
             w.Foreground = UiTheme.Brush("#E2E8F0");
             w.FontFamily = new FontFamily("Segoe UI");
             UiTheme.ApplyDarkTitle(w);
@@ -269,13 +368,13 @@ namespace TrasferisciOvunque
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            Border topBar = new Border { Background = UiTheme.Brush("#111827"), BorderBrush = UiTheme.Brush("#1E293B"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(10), Margin = new Thickness(0, 0, 0, 8) };
+            Border topBar = new Border { Background = UiTheme.Brush("#101828"), BorderBrush = UiTheme.Brush("#1C2A40"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(10), Margin = new Thickness(0, 0, 0, 8) };
             Grid tg = new Grid();
             tg.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             tg.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             StackPanel tsp = new StackPanel();
             tsp.Children.Add(new TextBlock { Text = "Percorso (puoi scrivere anche \\\\server\\cartella e premere INVIO):", FontSize = 11, Foreground = UiTheme.Brush("#64748B") });
-            TextBox txtPath = new TextBox { Background = UiTheme.Brush("#0C1322"), Foreground = UiTheme.Brush("#38BDF8"), BorderBrush = UiTheme.Brush("#243247"), FontWeight = FontWeights.Bold, FontSize = 13, Padding = new Thickness(7, 5, 7, 5), Margin = new Thickness(0, 4, 0, 0) };
+            TextBox txtPath = new TextBox { Background = UiTheme.Brush("#0A111F"), Foreground = UiTheme.Brush("#38BDF8"), BorderBrush = UiTheme.Brush("#243247"), FontWeight = FontWeights.Bold, FontSize = 13, Padding = new Thickness(7, 5, 7, 5), Margin = new Thickness(0, 4, 0, 0) };
             tsp.Children.Add(txtPath);
             TextBlock txtFree = new TextBlock { Text = "Liberi: —", Foreground = UiTheme.Brush("#4ADE80"), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
             Grid.SetColumn(txtFree, 1);
@@ -290,23 +389,23 @@ namespace TrasferisciOvunque
 
             StackPanel tools = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
             Grid.SetRow(tools, 2);
-            Button btnUp = UiTheme.MakeButton("Cartella superiore", "#172033", "#28354D", "#E2E8F0");
+            Button btnUp = UiTheme.MakeButton("Cartella superiore", "#151F32", "#25344D", "#E2E8F0");
             btnUp.Margin = new Thickness(0, 0, 8, 0);
             Button btnNew = UiTheme.MakeButton("+ Nuova cartella", "#0369A1", "#38BDF8", "#FFFFFF");
             btnNew.Margin = new Thickness(0, 0, 8, 0);
-            Button btnRef = UiTheme.MakeButton("Aggiorna", "#172033", "#28354D", "#E2E8F0");
+            Button btnRef = UiTheme.MakeButton("Aggiorna", "#151F32", "#25344D", "#E2E8F0");
             tools.Children.Add(btnUp);
             tools.Children.Add(btnNew);
             tools.Children.Add(btnRef);
             root.Children.Add(tools);
 
-            Border listCard = new Border { Background = UiTheme.Brush("#111827"), BorderBrush = UiTheme.Brush("#1E293B"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(4) };
+            Border listCard = new Border { Background = UiTheme.Brush("#101828"), BorderBrush = UiTheme.Brush("#1C2A40"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(4) };
             Grid.SetRow(listCard, 3);
             ListBox lst = new ListBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = UiTheme.Brush("#F1F5F9"), FontSize = 13 };
             listCard.Child = lst;
             root.Children.Add(listCard);
 
-            Border newPanel = new Border { Visibility = Visibility.Collapsed, Background = UiTheme.Brush("#111827"), BorderBrush = UiTheme.Brush("#38BDF8"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10), Margin = new Thickness(0, 8, 0, 0) };
+            Border newPanel = new Border { Visibility = Visibility.Collapsed, Background = UiTheme.Brush("#101828"), BorderBrush = UiTheme.Brush("#38BDF8"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10), Margin = new Thickness(0, 8, 0, 0) };
             Grid.SetRow(newPanel, 4);
             Grid ng = new Grid();
             ng.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -314,12 +413,12 @@ namespace TrasferisciOvunque
             ng.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             ng.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             ng.Children.Add(new TextBlock { Text = "Nome cartella:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
-            TextBox txtNewName = new TextBox { Background = UiTheme.Brush("#0C1322"), Foreground = UiTheme.Brush("#F8FAFC"), BorderBrush = UiTheme.Brush("#334155"), Padding = new Thickness(6, 4, 6, 4) };
+            TextBox txtNewName = new TextBox { Background = UiTheme.Brush("#0A111F"), Foreground = UiTheme.Brush("#F8FAFC"), BorderBrush = UiTheme.Brush("#334155"), Padding = new Thickness(6, 4, 6, 4) };
             Grid.SetColumn(txtNewName, 1);
             Button btnCreate = UiTheme.MakeButton("Crea", "#15803D", "#22C55E", "#FFFFFF");
             btnCreate.Margin = new Thickness(8, 0, 6, 0);
             Grid.SetColumn(btnCreate, 2);
-            Button btnCreateNo = UiTheme.MakeButton("Annulla", "#172033", "#28354D", "#E2E8F0");
+            Button btnCreateNo = UiTheme.MakeButton("Annulla", "#151F32", "#25344D", "#E2E8F0");
             Grid.SetColumn(btnCreateNo, 3);
             ng.Children.Add(txtNewName);
             ng.Children.Add(btnCreate);
@@ -336,7 +435,7 @@ namespace TrasferisciOvunque
             Button btnUse = UiTheme.MakeButton("Usa questa cartella", "#15803D", "#22C55E", "#FFFFFF");
             btnUse.Margin = new Thickness(0, 0, 8, 0);
             Grid.SetColumn(btnUse, 1);
-            Button btnCancel = UiTheme.MakeButton("Annulla", "#172033", "#28354D", "#E2E8F0");
+            Button btnCancel = UiTheme.MakeButton("Annulla", "#151F32", "#25344D", "#E2E8F0");
             btnCancel.IsCancel = true;
             Grid.SetColumn(btnCancel, 2);
             footer.Children.Add(btnUse);
@@ -365,7 +464,7 @@ namespace TrasferisciOvunque
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(w, "Non riesco ad aprire questa cartella:\n" + ex.Message, "Cartella non aperta", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    ShowAlert(w, "Cartella non aperta", "Non riesco ad aprire questa cartella:\n" + ex.Message, "WARN");
                 }
                 finally { w.Cursor = null; }
                 txtPath.Text = current;
@@ -380,7 +479,7 @@ namespace TrasferisciOvunque
                 {
                     DiskInfo d = disks[i];
                     string label = d.Etichetta.Length > 14 ? d.Etichetta.Substring(0, 13) + "…" : d.Etichetta;
-                    Button b = UiTheme.MakeButton(d.Nome.Substring(0, 2) + " " + label, "#142640", "#0284C7", "#E0F2FE");
+                    Button b = UiTheme.MakeButton(d.Nome.Substring(0, 2) + " " + label, "#13253E", "#0284C7", "#E0F2FE");
                     b.Padding = new Thickness(9, 4, 9, 4);
                     b.Margin = new Thickness(0, 0, 6, 6);
                     b.FontSize = 11.5;
@@ -400,7 +499,7 @@ namespace TrasferisciOvunque
             {
                 string name = txtNewName.Text.Trim();
                 if (string.IsNullOrEmpty(name)) return;
-                if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) { MessageBox.Show(w, "Il nome contiene caratteri non validi.", "Attenzione", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+                if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) { ShowAlert(w, "Nome non valido", "Il nome contiene caratteri che Windows non accetta.", "WARN"); return; }
                 try
                 {
                     string np = NativeStorage.CombinePath(current, name);
@@ -408,7 +507,7 @@ namespace TrasferisciOvunque
                     newPanel.Visibility = Visibility.Collapsed;
                     open(np);
                 }
-                catch (Exception ex) { MessageBox.Show(w, "Errore creazione cartella:\n" + ex.Message, "Errore", MessageBoxButton.OK, MessageBoxImage.Error); }
+                catch (Exception ex) { ShowAlert(w, "Errore", "Non riesco a creare la cartella:\n" + ex.Message, "ERROR"); }
             };
             btnUse.Click += (s, e) =>
             {
@@ -429,10 +528,6 @@ namespace TrasferisciOvunque
             return w.ShowDialog() == true ? chosen : null;
         }
 
-        /// <summary>
-        /// Riepilogo obbligatorio prima di copiare o spostare: spazio a cluster reali su tutti i volumi,
-        /// conflitti su file diversi, file esclusi, file danneggiati già segnati e scontri in coda.
-        /// </summary>
         public static bool ShowSummary(Window owner, List<TransferJob> jobs, Dictionary<string, TransferPlan> plans, string damagedRegistryPath, bool dryRunOnly)
         {
             Window w = new Window();
@@ -443,7 +538,7 @@ namespace TrasferisciOvunque
             w.SizeToContent = SizeToContent.Height;
             w.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             w.Owner = owner;
-            w.Background = UiTheme.Brush("#0A0F1C");
+            w.Background = UiTheme.Brush("#080D18");
             w.Foreground = UiTheme.Brush("#E2E8F0");
             w.FontFamily = new FontFamily("Segoe UI");
             UiTheme.ApplyDarkTitle(w);
@@ -469,7 +564,6 @@ namespace TrasferisciOvunque
             StackPanel spacePanel = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
             content.Children.Add(spacePanel);
 
-            // Conflitti
             Border diffBox = new Border
             {
                 Visibility = Visibility.Collapsed,
@@ -487,7 +581,7 @@ namespace TrasferisciOvunque
             TextBox txtDiffList = new TextBox
             {
                 IsReadOnly = true, MaxHeight = 110, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Background = UiTheme.Brush("#0A0F1C"),
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Background = UiTheme.Brush("#080D18"),
                 Foreground = UiTheme.Brush("#CBD5E1"), BorderBrush = UiTheme.Brush("#78350F"), FontSize = 11, Padding = new Thickness(6, 4, 6, 4)
             };
             diffSp.Children.Add(txtDiffHead);
@@ -503,7 +597,7 @@ namespace TrasferisciOvunque
             Border warnBox = new Border
             {
                 Visibility = Visibility.Collapsed,
-                Background = UiTheme.Brush("#111827"),
+                Background = UiTheme.Brush("#101828"),
                 BorderBrush = UiTheme.Brush("#243247"),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(9),
@@ -513,10 +607,9 @@ namespace TrasferisciOvunque
             warnBox.Child = txtWarn;
             content.Children.Add(warnBox);
 
-            // Pulsanti
             StackPanel btns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
             Grid.SetRow(btns, 2);
-            Button btnNo = UiTheme.MakeButton(dryRunOnly ? "Chiudi" : "Annulla", "#172033", "#28354D", "#E2E8F0");
+            Button btnNo = UiTheme.MakeButton(dryRunOnly ? "Chiudi" : "Annulla", "#151F32", "#25344D", "#E2E8F0");
             btnNo.IsCancel = true;
             btnNo.Margin = new Thickness(0, 0, 10, 0);
             Button btnGo = UiTheme.MakeButton("▶ Parti", "#15803D", "#22C55E", "#FFFFFF");
@@ -558,8 +651,8 @@ namespace TrasferisciOvunque
 
                 Border card = new Border
                 {
-                    Background = UiTheme.Brush("#111827"),
-                    BorderBrush = UiTheme.Brush("#1E293B"),
+                    Background = UiTheme.Brush("#101828"),
+                    BorderBrush = UiTheme.Brush("#1C2A40"),
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(9),
                     Padding = new Thickness(12, 9, 12, 9),

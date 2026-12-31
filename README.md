@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/Versione-2.0.0-38bdf8?style=flat-square" alt="Versione 2.0.0">
   <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0ea5e9?style=flat-square" alt="Windows 10 e 11">
   <img src="https://img.shields.io/badge/C%23%20%2B%20WPF-.exe%20senza%20dipendenze-2563eb?style=flat-square" alt="C# e WPF eseguibile senza dipendenze">
-  <img src="https://img.shields.io/badge/Prove%20offline-19%20superate-22c55e?style=flat-square" alt="19 prove offline superate">
+  <img src="https://img.shields.io/badge/Prove%20offline-20%20superate-22c55e?style=flat-square" alt="20 prove offline superate">
 </p>
 
 <p align="center">
@@ -42,12 +42,12 @@
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshot-nuovo.png" width="100%" alt="Scheda Nuovo lavoro con card dei dischi, multi-destinazione, preferiti e profili di velocità">
-      <br><sub><b>Nuovo lavoro</b> — Card dischi, copia su più destinazioni, preferiti e profili rapidi.</sub>
+      <img src="docs/screenshot-nuovo.png" width="100%" alt="Vista guidata Nuovo trasferimento in 3 passi con drop zone, dischi rapidi, preferiti, multi-destinazione e scelta COPIA/SPOSTA">
+      <br><sub><b>Nuovo trasferimento (3 passi)</b> — Drop zone, dischi rapidi, multi-destinazione e scelta chiara COPIA / SPOSTA.</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshot-riepilogo.png" width="100%" alt="Finestra Riepilogo prima di partire con spazio libero per volume e scelta sui file diversi">
-      <br><sub><b>Riepilogo prima di partire</b> — Controlla spazio reale a cluster e conflitti prima di toccare un byte.</sub>
+      <img src="docs/screenshot-dischi.png" width="100%" alt="Vista Dischi e Rete con panoramica dischi collegati e connessione NAS">
+      <br><sub><b>Dischi e Rete</b> — Tutti i dischi a colpo d'occhio con scelta diretta Origine/Destinazione e accesso NAS.</sub>
     </td>
   </tr>
 </table>
@@ -111,7 +111,7 @@ Tutto si compila e si testa su qualsiasi Windows 10/11 senza installare SDK este
 # Compila TrasferisciOvunque.exe
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\compila.ps1
 
-# Compila in %TEMP% ed esegue tutte le 19 prove automatiche isolate
+# Compila in %TEMP% ed esegue tutte le 20 prove automatiche isolate (compreso self-test exe standalone)
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\prove.ps1
 ```
 
@@ -135,7 +135,7 @@ Su GitHub Actions:
 | `src/IconGenerator.cs` | Generatore icona vettoriale multi-risoluzione (`.ico` / `.png`) |
 | `src/Program.cs` | Entry point WPF, caricamento risorse e gestione argomenti |
 | `compila.ps1` | Script di build a zero dipendenze con `csc.exe` (.NET 4.8) |
-| `prove.ps1` | Suite di 19 prove automatiche isolate in `%TEMP%` |
+| `prove.ps1` | Suite di 20 prove automatiche isolate in `%TEMP%` (incluso self-test exe standalone) |
 | `Trasferisci Ovunque.bat` | Launcher rapido per avviare `TrasferisciOvunque.exe` |
 | `docs/` | Icona e schermate dell'interfaccia usate nel README |
 
